@@ -1,0 +1,38 @@
+{"_e":"root:init","_t":1787163071990,"format":"v0-jsonl","version":"57.0.16"}
+{"_e":"env:mode","_t":1787163071993,"nodeEnv":"development","babelEnv":"development","mode":"development"}
+{"_e":"env:load","_t":1787163072001,"mode":"development","files":[],"env":{}}
+{"_e":"devserver:start","_t":1787163074218,"mode":"development","web":true,"baseUrl":"","asyncRoutes":false,"routerRoot":"../..\\..\\app","serverComponents":false,"serverActions":false,"serverRendering":false,"apiRoutes":false,"exporting":false}
+{"_e":"metro:config","_t":1787163076395,"serverRoot":"../..\\..","projectRoot":"../..\\..","exporting":false,"flags":{"autolinkingModuleResolution":false,"serverActions":false,"serverComponents":false,"reactCompiler":false,"optimizeGraph":false,"treeshaking":false,"logbox":false}}
+{"_e":"expo:dev-tools-plugin:load","_t":1787163079256,"plugins":[]}
+{"_e":"root:init","_t":1787163091839,"format":"v0-jsonl","version":"57.0.16"}
+{"_e":"env:mode","_t":1787163091841,"nodeEnv":"development","babelEnv":"development","mode":"development"}
+{"_e":"env:load","_t":1787163091846,"mode":"development","files":[],"env":{}}
+{"_e":"devserver:start","_t":1787163092430,"mode":"development","web":true,"baseUrl":"","asyncRoutes":false,"routerRoot":"../..\\..\\app","serverComponents":false,"serverActions":false,"serverRendering":false,"apiRoutes":false,"exporting":false}
+{"_e":"metro:config","_t":1787163093141,"serverRoot":"../..\\..","projectRoot":"../..\\..","exporting":false,"flags":{"autolinkingModuleResolution":false,"serverActions":false,"serverComponents":false,"reactCompiler":false,"optimizeGraph":false,"treeshaking":false,"logbox":false}}
+{"_e":"expo:dev-tools-plugin:load","_t":1787163093658,"plugins":[]}
+{"_e":"metro:instantiate","_t":1787163093748,"atlas":false,"workers":2,"host":"::","port":8081}
+{"_e":"metro:server_log","_t":1787163124824,"level":"error","data":["An unexpected error occurred while installing the latest version of React Native DevTools. Using a fallback version instead. Details:\n\ndotslash error: 'fetch' command failed\ncaused by: Insufficient system resources exist to complete the requested service. (os error 1450) while canonicalizing \\\\?\\C:\\Users\\abhik\\AppData\\Local\\dotslash\\33\\.tmpzcDAZD\\React Native DevTools-win32-x64\\locales\n"]}
+{"_e":"root:init","_t":1787163194805,"format":"v0-jsonl","version":"57.0.16"}
+{"_e":"env:mode","_t":1787163194807,"nodeEnv":"development","babelEnv":"development","mode":"development"}
+{"_e":"env:load","_t":1787163194812,"mode":"development","files":[],"env":{}}
+{"_e":"devserver:start","_t":1787163195365,"mode":"development","web":true,"baseUrl":"","asyncRoutes":false,"routerRoot":"../..\\..\\app","serverComponents":false,"serverActions":false,"serverRendering":false,"apiRoutes":false,"exporting":false}
+{"_e":"metro:config","_t":1787163196211,"serverRoot":"../..\\..","projectRoot":"../..\\..","exporting":false,"flags":{"autolinkingModuleResolution":false,"serverActions":false,"serverComponents":false,"reactCompiler":false,"optimizeGraph":false,"treeshaking":false,"logbox":false}}
+{"_e":"expo:dev-tools-plugin:load","_t":1787163196732,"plugins":[]}
+{"_e":"metro:instantiate","_t":1787163206503,"atlas":false,"workers":2,"host":"::","port":8081}
+{"_e":"root:init","_t":1787163241749,"format":"v0-jsonl","version":"57.0.16"}
+{"_e":"env:mode","_t":1787163241751,"nodeEnv":"development","babelEnv":"development","mode":"development"}
+{"_e":"env:load","_t":1787163241756,"mode":"development","files":[],"env":{}}
+{"_e":"devserver:start","_t":1787163242305,"mode":"development","web":true,"baseUrl":"","asyncRoutes":false,"routerRoot":"../..\\..\\app","serverComponents":false,"serverActions":false,"serverRendering":false,"apiRoutes":false,"exporting":false}
+{"_e":"metro:config","_t":1787163243054,"serverRoot":"../..\\..","projectRoot":"../..\\..","exporting":false,"flags":{"autolinkingModuleResolution":false,"serverActions":false,"serverComponents":false,"reactCompiler":false,"optimizeGraph":false,"treeshaking":false,"logbox":false}}
+{"_e":"expo:dev-tools-plugin:load","_t":1787163243898,"plugins":[]}
+{"_e":"metro:instantiate","_t":1787163254508,"atlas":false,"workers":2,"host":"::","port":8081}
+{"_e":"metro:client_log","_t":1787163264037,"level":"error","data":["Project is incompatible with this version of Expo Go\n\nThis project requires a newer version of Expo Go.\n\nHow to fix this error:\nDownload the latest version of Expo Go from the Play Store."]}
+{"_e":"metro:client_log","_t":1787163328140,"level":"error","data":["Project is incompatible with this version of Expo Go\n\nThis project requires a newer version of Expo Go.\n\nHow to fix this error:\nDownload the latest version of Expo Go from the Play Store."]}
+{"_e":"root:init","_t":1787163441504,"format":"v0-jsonl","version":"57.0.16"}
+{"_e":"env:mode","_t":1787163441506,"nodeEnv":"development","babelEnv":"development","mode":"development"}
+{"_e":"env:load","_t":1787163441510,"mode":"development","files":[],"env":{}}
+{"_e":"devserver:start","_t":1787163442439,"mode":"development","web":true,"baseUrl":"","asyncRoutes":false,"routerRoot":"../..\\..\\app","serverComponents":false,"serverActions":false,"serverRendering":false,"apiRoutes":false,"exporting":false}
+{"_e":"metro:config","_t":1787163443119,"serverRoot":"../..\\..","projectRoot":"../..\\..","exporting":false,"flags":{"autolinkingModuleResolution":false,"serverActions":false,"serverComponents":false,"reactCompiler":false,"optimizeGraph":false,"treeshaking":false,"logbox":false}}
+{"_e":"expo:dev-tools-plugin:load","_t":1787163448530,"plugins":[]}
+{"_e":"metro:instantiate","_t":1787163463712,"atlas":false,"workers":2,"host":"::","port":8081}
+{"_e":"metro:client_log","_t":1787163472153,"level":"error","data":["Project is incompatible with this version of Expo Go\n\nThis project requires a newer version of Expo Go.\n\nHow to fix this error:\nDownload the latest version of Expo Go from the Play Store."]}
