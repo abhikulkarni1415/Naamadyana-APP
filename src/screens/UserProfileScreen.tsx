@@ -7,35 +7,47 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
+  Modal,
+  ActivityIndicator,
 } from 'react-native';
 import { COLORS, SHADOWS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { SupportedLanguage } from '../types';
+import { DatePickerModal } from '../components/DatePickerModal';
 
 export const UserProfileScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { t, language, setLanguage } = useLanguage();
-  const { user, updateUserProfile } = useAuth();
+  const { user, updateUserProfile, deleteUserAccount } = useAuth();
 
   const [isEditing, setIsEditing] = useState(false);
+  const [isDatePickerVisible, setIsDatePickerVisible] = useState(false);
+  const [isDeleteModalVisible, setIsDeleteModalVisible] = useState(false);
+  const [deleteInputText, setDeleteInputText] = useState('');
 
   // Profile Form States initialized from logged-in user
   const [fullName, setFullName] = useState(user?.full_name || '');
+  const [fullAddress, setFullAddress] = useState(user?.full_address || '');
   const [city, setCity] = useState(user?.address_city || '');
   const [dob, setDob] = useState(user?.date_of_birth || '');
+  const [email, setEmail] = useState(user?.email || '');
+  const [whatsappNumber, setWhatsappNumber] = useState(user?.whatsapp_number || user?.mobile_number || '');
   const [gender, setGender] = useState<'Male' | 'Female' | 'Other'>(user?.gender || 'Male');
   const [prefLang, setPrefLang] = useState<SupportedLanguage>(user?.preferred_language || language);
 
   // Sankalp Target state (Preset or Custom)
-  const [sankalpTarget, setSankalpTarget] = useState<number>(user?.sankalp_target_daily || 1008);
+  const [sankalpTarget, setSankalpTarget] = useState<number>(user?.sankalp_target_daily || 1000);
   const [isCustomSankalp, setIsCustomSankalp] = useState<boolean>(
-    ![108, 1008, 2100, 5000].includes(user?.sankalp_target_daily || 1008)
+    ![100, 1000, 2500, 5000].includes(user?.sankalp_target_daily || 1000)
   );
   const [customSankalpInput, setCustomSankalpInput] = useState<string>(
-    ![108, 1008, 2100, 5000].includes(user?.sankalp_target_daily || 1008)
-      ? String(user?.sankalp_target_daily || 1008)
+    ![100, 1000, 2500, 5000].includes(user?.sankalp_target_daily || 1000)
+      ? String(user?.sankalp_target_daily || 1000)
       : ''
   );
+
+  // Loading state
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Mandatory Validation Errors
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
@@ -60,14 +72,26 @@ export const UserProfileScreen: React.FC<{ navigation: any }> = ({ navigation })
   const handleSaveProfile = async () => {
     const newErrors: { [key: string]: string } = {};
 
-    if (!fullName.trim()) {
+    if (!fullName.trim() || fullName.trim().length < 2) {
       newErrors.fullName = '⚠️ हे क्षेत्र भरणे आवश्यक आहे (पूर्ण नाव)';
     }
-    if (!city.trim()) {
+    if (!fullAddress.trim() || fullAddress.trim().length < 3) {
+      newErrors.fullAddress = '⚠️ हे क्षेत्र भरणे आवश्यक आहे (पूर्ण पत्ता)';
+    }
+    if (!city.trim() || city.trim().length < 2) {
       newErrors.city = '⚠️ हे क्षेत्र भरणे आवश्यक आहे (गाव/शहर)';
     }
     if (!dob.trim()) {
       newErrors.dob = '⚠️ हे क्षेत्र भरणे आवश्यक आहे (जन्मतारीख)';
+    }
+
+    const cleanWa = whatsappNumber.replace(/\D/g, '').slice(-10);
+    if (!cleanWa || cleanWa.length < 10) {
+      newErrors.whatsapp = '⚠️ वैध १० अंकी व्हॉट्सॲप नंबर प्रविष्ट करा';
+    }
+
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      newErrors.email = '⚠️ योग्य ईमेल आयडी प्रविष्ट करा';
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -76,25 +100,33 @@ export const UserProfileScreen: React.FC<{ navigation: any }> = ({ navigation })
     }
 
     setErrors({});
+    setIsSubmitting(true);
 
-    const success = await updateUserProfile({
-      full_name: fullName.trim(),
-      address_city: city.trim(),
-      date_of_birth: dob.trim(),
-      gender,
-      preferred_language: prefLang,
-      sankalp_target_daily: sankalpTarget,
-    });
+    try {
+      const success = await updateUserProfile({
+        full_name: fullName.trim(),
+        full_address: fullAddress.trim(),
+        address_city: city.trim(),
+        email: email.trim() || null,
+        date_of_birth: dob.trim(),
+        whatsapp_number: cleanWa,
+        gender,
+        preferred_language: prefLang,
+        sankalp_target_daily: sankalpTarget,
+      });
 
-    if (prefLang !== language) {
-      setLanguage(prefLang);
-    }
+      if (prefLang !== language) {
+        setLanguage(prefLang);
+      }
 
-    if (success) {
-      Alert.alert('यशस्वी', 'तुमची प्रोफाइल माहिती यशस्वीपणे अपडेट झाली आहे!');
-      setIsEditing(false);
-    } else {
-      Alert.alert('त्रुटी', 'प्रोफाइल अपडेट करण्यात समस्या आली.');
+      if (success) {
+        Alert.alert('यशस्वी', 'तुमची प्रोफाइल माहिती यशस्वीपणे अपडेट झाली आहे!');
+        setIsEditing(false);
+      } else {
+        Alert.alert('त्रुटी', 'प्रोफाइल अपडेट करण्यात समस्या आली.');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -156,6 +188,17 @@ export const UserProfileScreen: React.FC<{ navigation: any }> = ({ navigation })
             <TouchableOpacity style={styles.editBtn} onPress={() => setIsEditing(true)}>
               <Text style={styles.editBtnText}>✏️ प्रोफाइल संपादित करा (Edit Profile)</Text>
             </TouchableOpacity>
+
+            {/* Permanent Delete User Button */}
+            <TouchableOpacity
+              style={styles.deleteUserBtn}
+              onPress={() => {
+                setDeleteInputText('');
+                setIsDeleteModalVisible(true);
+              }}
+            >
+              <Text style={styles.deleteUserBtnText}>🗑️ {t('deleteAccountConfirm')}</Text>
+            </TouchableOpacity>
           </View>
         ) : (
           /* EDIT MODE */
@@ -174,6 +217,8 @@ export const UserProfileScreen: React.FC<{ navigation: any }> = ({ navigation })
             <Text style={styles.label}>👤 {t('fullName')} *</Text>
             <TextInput
               style={[styles.input, errors.fullName ? styles.inputError : null]}
+              placeholder={t('namePlaceholder')}
+              placeholderTextColor="#757575"
               value={fullName}
               onChangeText={(text) => {
                 setFullName(text);
@@ -186,6 +231,8 @@ export const UserProfileScreen: React.FC<{ navigation: any }> = ({ navigation })
             <Text style={styles.label}>🏙️ {t('city')} *</Text>
             <TextInput
               style={[styles.input, errors.city ? styles.inputError : null]}
+              placeholder={t('cityPlaceholder')}
+              placeholderTextColor="#757575"
               value={city}
               onChangeText={(text) => {
                 setCity(text);
@@ -194,17 +241,16 @@ export const UserProfileScreen: React.FC<{ navigation: any }> = ({ navigation })
             />
             {errors.city ? <Text style={styles.errorText}>{errors.city}</Text> : null}
 
-            {/* Date of Birth Input */}
+            {/* Date of Birth Picker Button */}
             <Text style={styles.label}>📅 {t('dob')} (जन्मतारीख) *</Text>
-            <TextInput
-              style={[styles.input, errors.dob ? styles.inputError : null]}
-              placeholder="उदा. 1995-05-15"
-              value={dob}
-              onChangeText={(text) => {
-                setDob(text);
-                if (errors.dob) setErrors({ ...errors, dob: '' });
-              }}
-            />
+            <TouchableOpacity
+              style={[styles.input, styles.datePickerBtn, errors.dob ? styles.inputError : null]}
+              onPress={() => setIsDatePickerVisible(true)}
+            >
+              <Text style={styles.datePickerBtnText}>
+                📅 {dob ? `निवडलेली जन्मतारीख: ${dob}` : 'जन्मतारीख निवडा (Select DOB)'}
+              </Text>
+            </TouchableOpacity>
             {errors.dob ? <Text style={styles.errorText}>{errors.dob}</Text> : null}
 
             {/* Gender Input */}
@@ -226,7 +272,7 @@ export const UserProfileScreen: React.FC<{ navigation: any }> = ({ navigation })
             {/* Daily Sankalp Target Input */}
             <Text style={styles.label}>🎯 {t('dailySankalp')}</Text>
             <View style={styles.sankalpRow}>
-              {[108, 1008, 2100, 5000].map((num) => (
+              {[100, 1000, 2500, 5000].map((num) => (
                 <TouchableOpacity
                   key={num}
                   style={[
@@ -270,6 +316,7 @@ export const UserProfileScreen: React.FC<{ navigation: any }> = ({ navigation })
                 <TextInput
                   style={styles.input}
                   placeholder="उदा. 1500 किंवा 11000"
+                  placeholderTextColor="#757575"
                   keyboardType="number-pad"
                   value={customSankalpInput}
                   onChangeText={handleCustomSankalpChange}
@@ -307,17 +354,95 @@ export const UserProfileScreen: React.FC<{ navigation: any }> = ({ navigation })
 
             {/* Action Buttons */}
             <View style={styles.actionBtnRow}>
-              <TouchableOpacity style={styles.saveBtn} onPress={handleSaveProfile}>
-                <Text style={styles.saveBtnText}>💾 जतन करा (Save)</Text>
+              <TouchableOpacity
+                style={[styles.saveBtn, isSubmitting && { opacity: 0.6 }]}
+                onPress={handleSaveProfile}
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                    <ActivityIndicator size="small" color="#FFF" />
+                    <Text style={styles.saveBtnText}>जतन होत आहे...</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.saveBtnText}>💾 जतन करा (Save)</Text>
+                )}
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setIsEditing(false)}>
+              <TouchableOpacity style={styles.cancelBtn} onPress={() => setIsEditing(false)} disabled={isSubmitting}>
                 <Text style={styles.cancelBtnText}>रद्द करा (Cancel)</Text>
               </TouchableOpacity>
             </View>
           </View>
         )}
       </View>
+
+      {/* DatePicker Modal */}
+      <DatePickerModal
+        visible={isDatePickerVisible}
+        initialDate={dob}
+        onConfirm={(selectedDate) => {
+          setDob(selectedDate);
+          setIsDatePickerVisible(false);
+          if (errors.dob) setErrors({ ...errors, dob: '' });
+        }}
+        onCancel={() => setIsDatePickerVisible(false)}
+      />
+
+      {/* Delete User Account Confirmation Modal */}
+      <Modal visible={isDeleteModalVisible} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>🚨 {t('deleteAccountConfirm')}</Text>
+            <Text style={styles.modalWarningText}>{t('deleteAccountWarning')}</Text>
+
+            <TextInput
+              style={styles.modalInput}
+              placeholder={t('typeDeletePermanently')}
+              placeholderTextColor="#757575"
+              value={deleteInputText}
+              onChangeText={setDeleteInputText}
+              autoCapitalize="characters"
+            />
+
+            <View style={styles.modalBtnRow}>
+              <TouchableOpacity
+                style={[
+                  styles.confirmDeleteBtn,
+                  (deleteInputText.trim() !== 'DELETE PERMANENTLY' || isSubmitting) && styles.disabledBtn,
+                ]}
+                disabled={deleteInputText.trim() !== 'DELETE PERMANENTLY' || isSubmitting}
+                onPress={async () => {
+                  setIsSubmitting(true);
+                  try {
+                    const success = await deleteUserAccount();
+                    if (success) {
+                      setIsDeleteModalVisible(false);
+                      Alert.alert('खाते हटवले', 'तुमचे खाते यशस्वीपणे हटवले गेले आहे.');
+                      navigation.replace('SplashOnboarding');
+                    }
+                  } finally {
+                    setIsSubmitting(false);
+                  }
+                }}
+              >
+                {isSubmitting ? (
+                  <ActivityIndicator size="small" color="#FFF" />
+                ) : (
+                  <Text style={styles.confirmDeleteBtnText}>🗑️ खाते हटवा (Delete)</Text>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setIsDeleteModalVisible(false)}
+              >
+                <Text style={styles.modalCancelBtnText}>{t('cancel')}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       {/* Powered By LeadWisdom Solutions Developer Branding Footer */}
       <View style={styles.brandingFooter}>
@@ -336,7 +461,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 18,
-    paddingBottom: 40,
+    paddingBottom: 70,
   },
   screenTitle: {
     fontSize: 20,
@@ -592,6 +717,107 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     fontWeight: '600',
     fontSize: 14,
+  },
+  deleteUserBtn: {
+    backgroundColor: '#FFEBEE',
+    borderWidth: 1,
+    borderColor: '#FFCDD2',
+    paddingVertical: 14,
+    borderRadius: 20,
+    alignItems: 'center',
+    marginTop: 14,
+  },
+  deleteUserBtnText: {
+    color: COLORS.danger,
+    fontWeight: 'bold',
+    fontSize: 14,
+  },
+  datePickerBtn: {
+    justifyContent: 'center',
+  },
+  datePickerBtnText: {
+    fontSize: 15,
+    color: COLORS.primaryDark,
+    fontWeight: '600',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    width: '92%',
+    backgroundColor: COLORS.bgCard,
+    borderRadius: 22,
+    padding: 20,
+    borderWidth: 1.5,
+    borderColor: COLORS.danger,
+    ...SHADOWS.card,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: COLORS.danger,
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  modalWarningText: {
+    fontSize: 13,
+    color: COLORS.textPrimary,
+    lineHeight: 18,
+    marginBottom: 14,
+  },
+  modalInput: {
+    backgroundColor: '#FAF7F0',
+    borderWidth: 1.5,
+    borderColor: COLORS.danger,
+    borderRadius: 12,
+    padding: 12,
+    fontSize: 14,
+    color: COLORS.textPrimary,
+    marginBottom: 16,
+    fontWeight: 'bold',
+  },
+  modalBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  confirmDeleteBtn: {
+    flex: 1,
+    backgroundColor: COLORS.danger,
+    paddingVertical: 14,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  disabledBtn: {
+    backgroundColor: '#BDBDBD',
+  },
+  confirmDeleteBtnText: {
+    color: '#FFF',
+    fontWeight: 'bold',
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  modalCancelBtn: {
+    flex: 1,
+    backgroundColor: '#F5F5F5',
+    paddingVertical: 14,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+  },
+  modalCancelBtnText: {
+    color: COLORS.textSecondary,
+    fontWeight: '600',
+    fontSize: 13,
+    textAlign: 'center',
   },
   brandingFooter: {
     alignItems: 'center',

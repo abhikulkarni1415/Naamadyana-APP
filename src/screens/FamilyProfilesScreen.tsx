@@ -8,6 +8,7 @@ import {
   ScrollView,
   Alert,
   Modal,
+  ActivityIndicator,
 } from 'react-native';
 import { COLORS, SHADOWS } from '../constants/theme';
 import { useJap } from '../context/JapContext';
@@ -19,24 +20,14 @@ export const FamilyProfilesScreen: React.FC = () => {
   const { t } = useLanguage();
 
   const [name, setName] = useState('');
-  const [relationship, setRelationship] = useState('आई (Mother)');
   const [phone, setPhone] = useState('');
 
-  // Editing Dependent Member State (Requirement #4)
+  // Editing Dependent Member State
   const [editingDep, setEditingDep] = useState<DependentMember | null>(null);
   const [editName, setEditName] = useState('');
-  const [editRel, setEditRel] = useState('');
   const [editPhone, setEditPhone] = useState('');
 
-  const relationshipsList = [
-    'आई (Mother)',
-    'वडील (Father)',
-    'मुलगा / मुलगी (Child)',
-    'पती / पत्नी (Spouse)',
-    'आजी / आजोबा (Grandparent)',
-    'इतर (Other)',
-  ];
-
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [nameError, setNameError] = useState('');
 
   const handleAdd = async () => {
@@ -45,18 +36,22 @@ export const FamilyProfilesScreen: React.FC = () => {
       return;
     }
     setNameError('');
-    const success = await addDependent(name, relationship, phone);
-    if (success) {
-      setName('');
-      setPhone('');
-      Alert.alert('यशस्वी', 'कुटुंब सदस्य यशस्वीपणे जोडला गेला आहे!');
+    setIsSubmitting(true);
+    try {
+      const success = await addDependent(name.trim(), 'Family', phone.trim() || undefined);
+      if (success) {
+        setName('');
+        setPhone('');
+        Alert.alert('यशस्वी', 'कुटुंब सदस्य यशस्वीपणे जोडला गेला आहे!');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleOpenEdit = (dep: DependentMember) => {
     setEditingDep(dep);
     setEditName(dep.name);
-    setEditRel(dep.relationship);
     setEditPhone(dep.phone_number || '');
   };
 
@@ -67,16 +62,21 @@ export const FamilyProfilesScreen: React.FC = () => {
       return;
     }
 
-    const success = await editDependent(
-      editingDep.dependent_id,
-      editName.trim(),
-      editRel,
-      editPhone.trim() || undefined
-    );
+    setIsSubmitting(true);
+    try {
+      const success = await editDependent(
+        editingDep.dependent_id,
+        editName.trim(),
+        editingDep.relationship || 'Family',
+        editPhone.trim() || undefined
+      );
 
-    if (success) {
-      setEditingDep(null);
-      Alert.alert('यशस्वी', 'सदस्याची माहिती यशस्वीपणे अपडेट झाली आहे!');
+      if (success) {
+        setEditingDep(null);
+        Alert.alert('यशस्वी', 'सदस्याची माहिती यशस्वीपणे अपडेट झाली आहे!');
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -93,6 +93,7 @@ export const FamilyProfilesScreen: React.FC = () => {
         <TextInput
           style={[styles.input, nameError ? { borderColor: COLORS.danger, backgroundColor: '#FFEBEE' } : null]}
           placeholder="उदा. सीताबाई भोसले"
+          placeholderTextColor="#757575"
           value={name}
           onChangeText={(text) => {
             setName(text);
@@ -101,32 +102,29 @@ export const FamilyProfilesScreen: React.FC = () => {
         />
         {nameError ? <Text style={{ color: COLORS.danger, fontSize: 12, fontWeight: 'bold', marginTop: 4 }}>{nameError}</Text> : null}
 
-        <Text style={styles.label}>🤝 {t('relationship')}</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.relRow}>
-          {relationshipsList.map((rel) => (
-            <TouchableOpacity
-              key={rel}
-              style={[styles.relChip, relationship === rel && styles.activeRelChip]}
-              onPress={() => setRelationship(rel)}
-            >
-              <Text style={[styles.relChipText, relationship === rel && styles.activeRelText]}>
-                {rel}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-
         <Text style={styles.label}>📱 {t('phoneOptional')}</Text>
         <TextInput
           style={styles.input}
-          placeholder="उदा. 9876543210"
+          placeholder="मोबाईल नंबर"
+          placeholderTextColor="#757575"
           keyboardType="phone-pad"
           value={phone}
           onChangeText={setPhone}
         />
 
-        <TouchableOpacity style={styles.addBtn} onPress={handleAdd}>
-          <Text style={styles.addBtnText}>{t('addMember')} ✓</Text>
+        <TouchableOpacity
+          style={[styles.addBtn, isSubmitting && { opacity: 0.6 }]}
+          onPress={handleAdd}
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+              <ActivityIndicator size="small" color="#FFF" />
+              <Text style={styles.addBtnText}>जोडले जात आहे...</Text>
+            </View>
+          ) : (
+            <Text style={styles.addBtnText}>{t('addMember')} ✓</Text>
+          )}
         </TouchableOpacity>
       </View>
 
@@ -143,11 +141,9 @@ export const FamilyProfilesScreen: React.FC = () => {
               </View>
               <View style={styles.depInfo}>
                 <Text style={styles.depName}>{dep.name}</Text>
-                <Text style={styles.depRel}>{dep.relationship}</Text>
                 {dep.phone_number && <Text style={styles.depPhone}>📞 {dep.phone_number}</Text>}
               </View>
               
-              {/* Requirement #4: Edit Family Member Button */}
               <TouchableOpacity style={styles.editMemberBtn} onPress={() => handleOpenEdit(dep)}>
                 <Text style={styles.editMemberBtnText}>✏️ संपादित करा</Text>
               </TouchableOpacity>
@@ -169,21 +165,6 @@ export const FamilyProfilesScreen: React.FC = () => {
               onChangeText={setEditName}
             />
 
-            <Text style={styles.label}>🤝 नाते (Relationship)</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.relRow}>
-              {relationshipsList.map((rel) => (
-                <TouchableOpacity
-                  key={rel}
-                  style={[styles.relChip, editRel === rel && styles.activeRelChip]}
-                  onPress={() => setEditRel(rel)}
-                >
-                  <Text style={[styles.relChipText, editRel === rel && styles.activeRelText]}>
-                    {rel}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
             <Text style={styles.label}>📱 मोबाईल (पर्यायी)</Text>
             <TextInput
               style={styles.input}
@@ -193,11 +174,19 @@ export const FamilyProfilesScreen: React.FC = () => {
             />
 
             <View style={styles.modalBtnRow}>
-              <TouchableOpacity style={styles.saveModalBtn} onPress={handleSaveEdit}>
-                <Text style={styles.saveModalBtnText}>💾 जतन करा (Save)</Text>
+              <TouchableOpacity
+                style={[styles.saveModalBtn, isSubmitting && { opacity: 0.6 }]}
+                onPress={handleSaveEdit}
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? (
+                  <ActivityIndicator size="small" color="#FFF" />
+                ) : (
+                  <Text style={styles.saveModalBtnText}>💾 जतन करा (Save)</Text>
+                )}
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.cancelModalBtn} onPress={() => setEditingDep(null)}>
+              <TouchableOpacity style={styles.cancelModalBtn} onPress={() => setEditingDep(null)} disabled={isSubmitting}>
                 <Text style={styles.cancelModalBtnText}>रद्द करा</Text>
               </TouchableOpacity>
             </View>

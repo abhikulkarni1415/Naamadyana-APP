@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, FlatList } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, FlatList, Image } from 'react-native';
 import { COLORS, SHADOWS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
 import { useJap } from '../context/JapContext';
@@ -22,7 +22,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
 
   const profilesList = [
     { id: 'primary', name: user?.full_name ? `${user.full_name} (${t('myself')})` : t('myself') },
-    ...dependents.map((dep) => ({ id: dep.dependent_id, name: `${dep.name} (${dep.relationship})` })),
+    ...dependents.map((dep) => ({ id: dep.dependent_id, name: dep.name })),
   ];
 
   const handleSelect = (id: string, name: string) => {
@@ -38,7 +38,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
           onPress={() => onUserProfilePress && onUserProfilePress()}
         >
           <Text style={styles.greetingText}>॥ {t('greeting')} ॥</Text>
-          <Text style={styles.nameText}>{user?.full_name || 'भक्त राम'} ⚙️</Text>
+          <Text style={styles.nameText}>{user?.full_name || 'भक्त राम'}</Text>
         </TouchableOpacity>
 
         {/* Backend Status Badge */}
@@ -205,6 +205,16 @@ const styles = StyleSheet.create({
   activeText: {
     color: COLORS.primaryDark,
     fontWeight: 'bold',
+  },
+  headerLogoImage: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    marginRight: 10,
+  },
+  profileBadgeTouch: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   addFamilyBtn: {
     marginTop: 16,

@@ -172,6 +172,7 @@ export const SatsangGroupScreen: React.FC = () => {
         <TextInput
           style={[styles.input, errors.eventName ? styles.inputError : null]}
           placeholder="उदा. नवरात्री श्री राम नाम जप महोत्सव"
+          placeholderTextColor="#757575"
           value={eventName}
           onChangeText={(text) => {
             setEventName(text);
@@ -219,6 +220,7 @@ export const SatsangGroupScreen: React.FC = () => {
         <TextInput
           style={[styles.input, errors.organizerName ? styles.inputError : null]}
           placeholder="उदा. राम भक्त मंडळ"
+          placeholderTextColor="#757575"
           value={organizerName}
           onChangeText={(text) => {
             setOrganizerName(text);
@@ -230,7 +232,8 @@ export const SatsangGroupScreen: React.FC = () => {
         <Text style={styles.label}>📞 आयोजक मोबाईल (Phone)</Text>
         <TextInput
           style={styles.input}
-          placeholder="उदा. 9876543210"
+          placeholder="आयोजक मोबाईल नंबर"
+          placeholderTextColor="#757575"
           keyboardType="phone-pad"
           value={organizerPhone}
           onChangeText={setOrganizerPhone}
@@ -241,6 +244,7 @@ export const SatsangGroupScreen: React.FC = () => {
         <TextInput
           style={styles.input}
           placeholder="उदा. https://chat.whatsapp.com/..."
+          placeholderTextColor="#757575"
           value={whatsappLink}
           onChangeText={setWhatsappLink}
           autoCapitalize="none"
@@ -251,6 +255,7 @@ export const SatsangGroupScreen: React.FC = () => {
         <TextInput
           style={styles.input}
           placeholder="उदा. https://maps.google.com/?q=..."
+          placeholderTextColor="#757575"
           value={locationMapLink}
           onChangeText={setLocationMapLink}
           autoCapitalize="none"

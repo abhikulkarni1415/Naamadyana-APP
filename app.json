@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "NaamYajna (नामयज्ञ)",
+    "name": "Naamyadnya (नामयज्ञ)",
     "slug": "naam-yajna-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -21,11 +21,22 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#D84315"
-      }
+      },
+      "package": "com.technicalkand.naamyajnaapp",
+      "permissions": [
+        "READ_EXTERNAL_STORAGE",
+        "READ_MEDIA_AUDIO",
+        "READ_MEDIA_IMAGES"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
       "bundler": "metro"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "b5e8fae5-ae7f-4c59-8da8-a6a26dc71f3f"
+      }
     }
   }
 }

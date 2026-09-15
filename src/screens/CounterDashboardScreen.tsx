@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { COLORS, SHADOWS } from '../constants/theme';
 import { ProfileHeader } from '../components/ProfileHeader';
 import { DateSelector } from '../components/DateSelector';
@@ -25,14 +25,20 @@ export const CounterDashboardScreen: React.FC<{ navigation: any }> = ({ navigati
 
   const [modalVisible, setModalVisible] = useState(false);
   const [lastSubmittedCount, setLastSubmittedCount] = useState(0);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleArpan = async () => {
-    if (sessionCount <= 0) return;
+    if (sessionCount <= 0 || isSubmitting) return;
     const submittedAmount = sessionCount;
-    const success = await submitArpanCount();
-    if (success) {
-      setLastSubmittedCount(submittedAmount);
-      setModalVisible(true);
+    setIsSubmitting(true);
+    try {
+      const success = await submitArpanCount();
+      if (success) {
+        setLastSubmittedCount(submittedAmount);
+        setModalVisible(true);
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -40,7 +46,7 @@ export const CounterDashboardScreen: React.FC<{ navigation: any }> = ({ navigati
     navigation.navigate('FamilyProfiles');
   };
 
-  const targetJap = user?.sankalp_target_daily || 1008;
+  const targetJap = user?.sankalp_target_daily || 100;
 
   return (
     <View style={styles.container}>
@@ -54,8 +60,8 @@ export const CounterDashboardScreen: React.FC<{ navigation: any }> = ({ navigati
         {/* Date Selector (Today / Backdate Missed Counts) */}
         <DateSelector selectedDate={selectedDate} onDateChange={setSelectedDate} />
 
-        {/* Daily Sankalp Progress Bar */}
-        <ProgressCard currentJap={metrics.todayJap + sessionCount} targetJap={targetJap} />
+        {/* Daily Sankalp Progress Bar for Selected Date */}
+        <ProgressCard currentJap={metrics.selectedDateJap + sessionCount} targetJap={targetJap} />
 
         {/* Central Circular Counter Component */}
         <CircularCounter
@@ -67,12 +73,19 @@ export const CounterDashboardScreen: React.FC<{ navigation: any }> = ({ navigati
         {/* "Arpan Kara" (अर्पण करा / Submit) Prominent Button */}
         <View style={styles.arpanBtnContainer}>
           <TouchableOpacity
-            style={[styles.arpanBtn, sessionCount === 0 && styles.disabledArpanBtn]}
+            style={[styles.arpanBtn, (sessionCount === 0 || isSubmitting) && styles.disabledArpanBtn]}
             onPress={handleArpan}
-            disabled={sessionCount === 0}
+            disabled={sessionCount === 0 || isSubmitting}
             activeOpacity={0.85}
           >
-            <Text style={styles.arpanBtnText}>🚩 {t('arpanKara')}</Text>
+            {isSubmitting ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                <ActivityIndicator size="small" color={COLORS.textWhite} />
+                <Text style={styles.arpanBtnText}>अर्पण होत आहे...</Text>
+              </View>
+            ) : (
+              <Text style={styles.arpanBtnText}>🚩 {t('arpanKara')}</Text>
+            )}
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -93,15 +106,15 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.bgDevotional,
   },
   scrollContent: {
-    paddingBottom: 40,
+    paddingBottom: 70,
   },
   arpanBtnContainer: {
     paddingHorizontal: 24,
-    marginTop: 10,
+    marginTop: 8,
   },
   arpanBtn: {
     backgroundColor: COLORS.primary,
-    paddingVertical: 18,
+    paddingVertical: 14,
     borderRadius: 30,
     alignItems: 'center',
     justifyContent: 'center',

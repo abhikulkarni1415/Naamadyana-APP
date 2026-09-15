@@ -1,18 +1,34 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Image, ActivityIndicator } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS, SHADOWS } from '../constants/theme';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { STORAGE_KEY_LANG_SELECTED } from './LanguageSelectScreen';
 
 export const SplashOnboardingScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { t } = useLanguage();
   const { user } = useAuth();
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleStart = () => {
+  const handleStart = async () => {
+    setIsLoading(true);
     if (user) {
       navigation.replace('MainTabs');
-    } else {
+      return;
+    }
+
+    try {
+      const hasSelected = await AsyncStorage.getItem(STORAGE_KEY_LANG_SELECTED);
+      if (hasSelected === 'true') {
+        navigation.navigate('AuthProfile');
+      } else {
+        navigation.navigate('LanguageSelect');
+      }
+    } catch (e) {
       navigation.navigate('LanguageSelect');
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -21,7 +37,11 @@ export const SplashOnboardingScreen: React.FC<{ navigation: any }> = ({ navigati
       <View style={styles.content}>
         {/* Emblem / Logo Icon */}
         <View style={styles.logoContainer}>
-          <Text style={styles.logoSymbol}>🚩</Text>
+          <Image
+            source={require('../../assets/app_logo.png')}
+            style={styles.logoImage}
+            resizeMode="contain"
+          />
           <Text style={styles.logoText}>नामयज्ञ</Text>
           <Text style={styles.tagline}>{t('appTagline')}</Text>
         </View>
@@ -35,8 +55,8 @@ export const SplashOnboardingScreen: React.FC<{ navigation: any }> = ({ navigati
         {/* Feature Highlights */}
         <View style={styles.featureRow}>
           <View style={styles.featureItem}>
-            <Text style={styles.featureIcon}>⚡</Text>
-            <Text style={styles.featureText}>ऑफलाईन मोजणी</Text>
+            <Text style={styles.featureIcon}>📿</Text>
+            <Text style={styles.featureText}>जप मोजणी</Text>
           </View>
           <View style={styles.featureItem}>
             <Text style={styles.featureIcon}>👨‍👩‍👧‍👦</Text>
@@ -51,8 +71,20 @@ export const SplashOnboardingScreen: React.FC<{ navigation: any }> = ({ navigati
 
       {/* Bottom Start Button */}
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.startBtn} onPress={handleStart} activeOpacity={0.85}>
-          <Text style={styles.startBtnText}>{t('continue')} ▶</Text>
+        <TouchableOpacity
+          style={[styles.startBtn, isLoading && { opacity: 0.7 }]}
+          onPress={handleStart}
+          disabled={isLoading}
+          activeOpacity={0.85}
+        >
+          {isLoading ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <ActivityIndicator size="small" color={COLORS.primary} />
+              <Text style={styles.startBtnText}>लोड होत आहे...</Text>
+            </View>
+          ) : (
+            <Text style={styles.startBtnText}>{t('continue')} ▶</Text>
+          )}
         </TouchableOpacity>
       </View>
     </View>
@@ -73,11 +105,15 @@ const styles = StyleSheet.create({
   },
   logoContainer: {
     alignItems: 'center',
-    marginBottom: 32,
+    marginBottom: 24,
   },
-  logoSymbol: {
-    fontSize: 64,
-    marginBottom: 8,
+  logoImage: {
+    width: 130,
+    height: 130,
+    borderRadius: 20,
+    marginBottom: 10,
+    borderWidth: 2,
+    borderColor: COLORS.gold,
   },
   logoText: {
     fontSize: 38,

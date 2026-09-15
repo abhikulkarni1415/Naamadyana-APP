@@ -10,7 +10,10 @@ export const CampaignProgressScreen: React.FC = () => {
 
   const GRAND_TARGET = 150000000; // 15 Crore
   const overallPercentage = ((globalCampaignTotal / GRAND_TARGET) * 100).toFixed(2);
-  const personalPercentage = ((metrics.totalCumulativeJap / globalCampaignTotal) * 100).toFixed(4);
+  const personalPercentage =
+    globalCampaignTotal > 0
+      ? ((metrics.totalCumulativeJap / globalCampaignTotal) * 100).toFixed(2)
+      : '0.00';
 
   const milestones = [
     { target: '१ लाख (1 Lakh)', count: 100000, achieved: metrics.totalCumulativeJap >= 100000 },

@@ -4,11 +4,16 @@ export interface DevoteeUser {
   user_id: string;
   mobile_number: string;
   full_name: string;
-  date_of_birth?: string | null;
-  gender?: 'Male' | 'Female' | 'Other';
+  full_address?: string;
   address_city: string;
+  email?: string | null;
+  date_of_birth?: string | null;
+  whatsapp_number?: string;
+  gender?: 'Male' | 'Female' | 'Other';
   preferred_language: SupportedLanguage;
-  sankalp_target_daily: number; // e.g., 108, 1008
+  sankalp_target_daily: number; // e.g., 100, 1000
+  sankalp_target_weekly?: number | null;
+  sankalp_target_monthly?: number | null;
   device_token?: string | null;
   created_at: string;
   updated_at: string;
@@ -73,4 +78,5 @@ export interface JapSummaryMetrics {
   thisMonthJap: number;
   totalCumulativeJap: number;
   todayJap: number;
+  selectedDateJap: number;
 }

@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // User Profiles: Allow Sadhak users to read and update profiles
+    match /users/{userId} {
+      allow read, create, update: if true;
+    }
+    
+    // Jap Log Entries: Allow Jap submission, sync, and global campaign total counting
+    match /jap_entries/{entryId} {
+      allow read, create, update, delete: if true;
+    }
+    
+    // Family Dependents: Allow family member entries
+    match /dependents/{depId} {
+      allow read, create, update, delete: if true;
+    }
+    
+    // Satsang Groups: Public read, group creation
+    match /satsang_groups/{groupId} {
+      allow read, create, update, delete: if true;
+    }
+  }
+}

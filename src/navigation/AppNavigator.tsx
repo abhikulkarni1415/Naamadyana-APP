@@ -16,6 +16,7 @@ import { HistoryFamilyScreen } from '../screens/HistoryFamilyScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { SpiritualContentScreen } from '../screens/SpiritualContentScreen';
 import { UserProfileScreen } from '../screens/UserProfileScreen';
+import { FamilyProfilesScreen } from '../screens/FamilyProfilesScreen';
 import { AdminDashboardScreen } from '../screens/AdminDashboardScreen';
 
 const Stack = createNativeStackNavigator();
@@ -127,6 +128,16 @@ export function AppNavigator() {
         options={{
           headerShown: true,
           title: 'माझी प्रोफाइल',
+          headerStyle: { backgroundColor: COLORS.primary },
+          headerTintColor: COLORS.textWhite,
+        }}
+      />
+      <Stack.Screen
+        name="FamilyProfiles"
+        component={FamilyProfilesScreen}
+        options={{
+          headerShown: true,
+          title: 'कुटुंब प्रोफाइल',
           headerStyle: { backgroundColor: COLORS.primary },
           headerTintColor: COLORS.textWhite,
         }}

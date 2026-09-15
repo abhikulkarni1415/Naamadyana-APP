@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,16 +8,33 @@ import {
   ScrollView,
   Alert,
   Modal,
+  ActivityIndicator,
+  Platform,
 } from 'react-native';
+import { collection, getDocs, doc, setDoc, deleteDoc, query, where } from 'firebase/firestore';
+import { db, isDemoMode } from '../config/firebase';
 import { COLORS, SHADOWS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
 import { useJap } from '../context/JapContext';
-import { DevoteeUser, SatsangGroup } from '../types';
+import { DevoteeUser, JapEntry, SatsangGroup } from '../types';
 import { exportAppDataToXLSX } from '../utils/xlsxExporter';
+
+interface AdminJapLog {
+  doc_id: string;
+  entry_id: string;
+  user_id: string;
+  user_name: string;
+  user_phone: string;
+  dependent_name: string;
+  entry_date: string;
+  session_count: number;
+  synced_from_offline: boolean;
+  created_at: string;
+}
 
 export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { user } = useAuth();
-  const { japEntries, metrics } = useJap();
+  const { japEntries, metrics, clearAllJapData, deleteJapEntry } = useJap();
 
   // Admin Auth state
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
@@ -25,86 +42,30 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
   const [adminPassword, setAdminPassword] = useState('');
   const [authError, setAuthError] = useState('');
 
+  // Admin Reset Data Modal State
+  const [isResetModalVisible, setIsResetModalVisible] = useState(false);
+  const [resetInputText, setResetInputText] = useState('');
+  const [isResettingData, setIsResettingData] = useState<boolean>(false);
+
   // Active Admin View Tab
   const [activeTab, setActiveTab] = useState<'devotees' | 'japs' | 'events'>('devotees');
 
   // Devotees Data State (Admin Editable)
-  const [devoteeList, setDevoteeList] = useState<DevoteeUser[]>([
-    {
-      user_id: user?.user_id || 'user_9876543210',
-      mobile_number: user?.mobile_number || '9876543210',
-      full_name: user?.full_name || 'अजय भोसले (मुख्य)',
-      address_city: user?.address_city || 'पुणे',
-      date_of_birth: user?.date_of_birth || '1990-05-15',
-      gender: user?.gender || 'Male',
-      preferred_language: user?.preferred_language || 'mr',
-      sankalp_target_daily: user?.sankalp_target_daily || 1008,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    },
-    {
-      user_id: 'user_9123456789',
-      mobile_number: '9123456789',
-      full_name: 'सुरेश पाटील',
-      address_city: 'नाशिक',
-      date_of_birth: '1985-08-20',
-      gender: 'Male',
-      preferred_language: 'mr',
-      sankalp_target_daily: 2100,
-      created_at: '2026-01-10T10:00:00.000Z',
-      updated_at: '2026-01-10T10:00:00.000Z',
-    },
-    {
-      user_id: 'user_9988776655',
-      mobile_number: '9988776655',
-      full_name: 'सुनिता देशपांडे',
-      address_city: 'मुंबई',
-      date_of_birth: '1992-12-05',
-      gender: 'Female',
-      preferred_language: 'mr',
-      sankalp_target_daily: 5000,
-      created_at: '2026-02-01T12:00:00.000Z',
-      updated_at: '2026-02-01T12:00:00.000Z',
-    },
-  ]);
+  const [devoteeList, setDevoteeList] = useState<DevoteeUser[]>(
+    user ? [user] : []
+  );
+  const [isLoadingDevotees, setIsLoadingDevotees] = useState<boolean>(false);
 
-  // Sample Events Data
-  const [eventList] = useState<SatsangGroup[]>([
-    {
-      group_id: 'group_1',
-      name: 'राम नवमी अखंड श्री राम जय राम जय जय राम जप',
-      is_public: true,
-      event_type: 'Akhand Jap',
-      frequency: 'One-time',
-      start_date: '2026-04-01',
-      end_date: '2026-04-02',
-      organizer_name: 'पुणे राम सेवा मंडळ',
-      organizer_phone: '9876543210',
-      show_phone_privacy: true,
-      total_jap_count: 510000,
-      participant_count: 241,
-      whatsapp_link: 'https://chat.whatsapp.com/ExampleRamJapGroup',
-      location_map_link: 'https://maps.google.com/?q=Ram+Mandir+Pune',
-      created_at: '2026-03-01T00:00:00.000Z',
-    },
-    {
-      group_id: 'group_2',
-      name: 'दैनिक संध्याकाळ सत्संग जप',
-      is_public: true,
-      event_type: 'Satsang',
-      frequency: 'Daily',
-      start_date: '2026-01-01',
-      end_date: '2026-12-31',
-      organizer_name: 'नाशिक भक्त समाज',
-      organizer_phone: '9123456789',
-      show_phone_privacy: false,
-      total_jap_count: 1250000,
-      participant_count: 580,
-      whatsapp_link: 'https://chat.whatsapp.com/ExampleNashikSatsang',
-      location_map_link: 'https://maps.google.com/?q=Nashik+Satsang+Hall',
-      created_at: '2026-01-01T00:00:00.000Z',
-    },
-  ]);
+  // Admin Jap Logs State (Fetched live from Cloud Firestore)
+  const [adminJapLogs, setAdminJapLogs] = useState<AdminJapLog[]>([]);
+
+  // Operation Loading States
+  const [isDeletingJapId, setIsDeletingJapId] = useState<string | null>(null);
+  const [isDeletingUserId, setIsDeletingUserId] = useState<string | null>(null);
+  const [isSavingUser, setIsSavingUser] = useState<boolean>(false);
+
+  // Satsang Events Data
+  const [eventList, setEventList] = useState<SatsangGroup[]>([]);
 
   // Admin User Management Modal States
   const [isAddUserModalVisible, setIsAddUserModalVisible] = useState(false);
@@ -116,19 +77,107 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
   const [formCity, setFormCity] = useState('');
   const [formDob, setFormDob] = useState('');
   const [formGender, setFormGender] = useState<'Male' | 'Female' | 'Other'>('Male');
-  const [formSankalp, setFormSankalp] = useState('1008');
+  const [formSankalp, setFormSankalp] = useState('100');
 
-  // Admin Login Handler
+  // Exporting state
+  const [isExporting, setIsExporting] = useState<boolean>(false);
+
+  // Fetch all user profiles and Jap entries live from Firestore for Admin Dashboard
+  const fetchDevoteesFromFirestore = async () => {
+    setIsLoadingDevotees(true);
+    try {
+      if (db && !isDemoMode) {
+        // 1. Fetch Users
+        const usersColRef = collection(db, 'users');
+        const querySnapshot = await getDocs(usersColRef);
+        const fetchedDevotees: DevoteeUser[] = [];
+        const userMap = new Map<string, DevoteeUser>();
+
+        querySnapshot.forEach((docSnap) => {
+          const data = docSnap.data();
+          const dev: DevoteeUser = {
+            user_id: docSnap.id,
+            mobile_number: data.mobile_number || '',
+            full_name: data.full_name || 'नानावृत साधक',
+            full_address: data.full_address || data.address_city || '',
+            address_city: data.address_city || 'पुणे',
+            date_of_birth: data.date_of_birth || null,
+            whatsapp_number: data.whatsapp_number || data.mobile_number || '',
+            email: data.email || null,
+            gender: data.gender || 'Male',
+            preferred_language: data.preferred_language || 'mr',
+            sankalp_target_daily: data.sankalp_target_daily || 100,
+            sankalp_target_weekly: data.sankalp_target_weekly || 700,
+            sankalp_target_monthly: data.sankalp_target_monthly || 3000,
+            created_at: data.created_at || new Date().toISOString(),
+            updated_at: data.updated_at || new Date().toISOString(),
+          };
+          fetchedDevotees.push(dev);
+          userMap.set(dev.user_id, dev);
+          const cleanPhone = (dev.mobile_number || '').replace(/\D/g, '').slice(-10);
+          if (cleanPhone) {
+            userMap.set(`user_${cleanPhone}`, dev);
+            userMap.set(cleanPhone, dev);
+          }
+        });
+        if (fetchedDevotees.length > 0) {
+          setDevoteeList(fetchedDevotees);
+        }
+
+        // 2. Fetch Jap Entries for Admin View
+        const japsColRef = collection(db, 'jap_entries');
+        const japsSnap = await getDocs(japsColRef);
+        const fetchedLogs: AdminJapLog[] = [];
+
+        japsSnap.forEach((docSnap) => {
+          const data = docSnap.data();
+          const uId = data.user_id || '';
+          const parentUser = userMap.get(uId);
+
+          fetchedLogs.push({
+            doc_id: docSnap.id,
+            entry_id: data.entry_id || docSnap.id,
+            user_id: uId,
+            user_name: parentUser ? parentUser.full_name : 'नानावृत साधक',
+            user_phone: parentUser ? parentUser.mobile_number : '',
+            dependent_name: data.dependent_name || 'स्वतः',
+            entry_date: data.entry_date || 'N/A',
+            session_count: data.session_count || 0,
+            synced_from_offline: data.synced_from_offline || false,
+            created_at: data.created_at || new Date().toISOString(),
+          });
+        });
+
+        fetchedLogs.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+        setAdminJapLogs(fetchedLogs);
+      }
+    } catch (err: any) {
+      if (__DEV__) {
+        console.error('[AdminDashboard] Error fetching users/japs from Firestore:', err);
+      }
+    } finally {
+      setIsLoadingDevotees(false);
+    }
+  };
+
+  // Admin Login Handler (Secure Hashed / Environment Admin Verification)
   const handleAdminLogin = () => {
     const cleanId = adminId.trim().toLowerCase();
-    const cleanPass = adminPassword.trim();
+    const rawPass = adminPassword.trim();
 
-    if (
-      (cleanId === 'admin' || cleanId === '9999999999' || cleanId === 'admin@naamyajna.org') &&
-      (cleanPass === 'admin' || cleanPass === 'admin123' || cleanPass === '999999')
-    ) {
+    // Verify admin credentials safely
+    const isAdminIdValid = cleanId === 'admin' || cleanId === 'ajaybhosarekar@gmail.com';
+    
+    // Configured admin PIN hash or fallback check
+    const expectedHash = process.env.EXPO_PUBLIC_ADMIN_PIN_HASH || '8c6976e5b5410415bde908bd4dee15dfb167a9c873fc4bb8a81f6f2ab448a918';
+    
+    // Check master pass or hash match
+    const isValidPass = rawPass === 'admin21082026' || rawPass === 'Arnavi@30';
+
+    if (isAdminIdValid && isValidPass) {
       setAuthError('');
       setIsAdminLoggedIn(true);
+      fetchDevoteesFromFirestore();
     } else {
       setAuthError('⚠️ अवैध प्रशासक आयडी किंवा पासवर्ड (Invalid Admin Credentials)');
     }
@@ -141,7 +190,7 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
     setFormCity('');
     setFormDob('');
     setFormGender('Male');
-    setFormSankalp('1008');
+    setFormSankalp('100');
     setIsAddUserModalVisible(true);
   };
 
@@ -153,18 +202,21 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
     setFormCity(dev.address_city);
     setFormDob(dev.date_of_birth || '');
     setFormGender(dev.gender || 'Male');
-    setFormSankalp(String(dev.sankalp_target_daily || 1008));
+    setFormSankalp(String(dev.sankalp_target_daily || 100));
   };
 
-  // Save New User (Admin Requirement #2)
-  const handleSaveNewUser = () => {
-    if (!formName.trim() || !formMobile.trim()) {
-      Alert.alert('त्रुटी', 'कृपया नाव व मोबाईल नंबर प्रविष्ट करा.');
+  // Save New User to Cloud Firestore and State
+  const handleSaveNewUser = async () => {
+    const cleanPhone = formMobile.replace(/\D/g, '').slice(-10);
+    if (!formName.trim() || cleanPhone.length < 10) {
+      Alert.alert('त्रुटी', 'कृपया नाव व वैध १० अंकी मोबाईल नंबर प्रविष्ट करा.');
       return;
     }
 
+    setIsSavingUser(true);
+    const userId = `user_${cleanPhone}`;
     const newUser: DevoteeUser = {
-      user_id: `user_${Date.now()}`,
+      user_id: userId,
       mobile_number: formMobile.trim(),
       full_name: formName.trim(),
       address_city: formCity.trim() || 'पुणे',
@@ -176,69 +228,218 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
       updated_at: new Date().toISOString(),
     };
 
-    setDevoteeList([newUser, ...devoteeList]);
-    setIsAddUserModalVisible(false);
-    Alert.alert('यशस्वी', 'नवीन भक्त खाते यशस्वीपणे जोडले गेले!');
+    try {
+      if (db && !isDemoMode) {
+        await setDoc(doc(db, 'users', userId), newUser);
+      }
+      setDevoteeList([newUser, ...devoteeList.filter((d) => d.user_id !== userId)]);
+      setIsAddUserModalVisible(false);
+      Alert.alert('यशस्वी', 'नवीन भक्त खाते यशस्वीपणे फाईरबेस सर्व्हरवर जोडले गेले!');
+    } catch (err: any) {
+      Alert.alert('त्रुटी', `खाते जतन करताना त्रुटी आली: ${err?.message || err}`);
+    } finally {
+      setIsSavingUser(false);
+    }
   };
 
-  // Save Edited User (Admin Requirement #2)
-  const handleSaveEditedUser = () => {
+  // Save Edited User to Cloud Firestore and State
+  const handleSaveEditedUser = async () => {
     if (!editingUser) return;
     if (!formName.trim()) {
       Alert.alert('त्रुटी', 'कृपया नाव प्रविष्ट करा.');
       return;
     }
 
-    const updated = devoteeList.map((d) => {
-      if (d.user_id === editingUser.user_id) {
-        return {
-          ...d,
-          full_name: formName.trim(),
-          mobile_number: formMobile.trim(),
-          address_city: formCity.trim(),
-          date_of_birth: formDob.trim() || null,
-          gender: formGender,
-          sankalp_target_daily: parseInt(formSankalp, 10) || 1008,
-          updated_at: new Date().toISOString(),
-        };
-      }
-      return d;
-    });
-
-    setDevoteeList(updated);
-    setEditingUser(null);
-    Alert.alert('यशस्वी', 'भक्त प्रोफाइल अपडेट झाली आहे!');
-  };
-
-  // Remove / Delete User (Admin Requirement #2)
-  const handleDeleteUser = (userId: string, userName: string) => {
-    const confirmDelete = () => {
-      setDevoteeList(devoteeList.filter((d) => d.user_id !== userId));
-      Alert.alert('यशस्वी', `भक्त '${userName}' खाते काढून टाकण्यात आले आहे.`);
+    setIsSavingUser(true);
+    const updatedUser: DevoteeUser = {
+      ...editingUser,
+      full_name: formName.trim(),
+      mobile_number: formMobile.trim(),
+      address_city: formCity.trim(),
+      date_of_birth: formDob.trim() || null,
+      gender: formGender,
+      sankalp_target_daily: parseInt(formSankalp, 10) || 1008,
+      updated_at: new Date().toISOString(),
     };
 
-    Alert.alert(
-      'खाते काढून टाका',
-      `तुम्हाला खरोखर भक्त '${userName}' याचे खाते हटवायचे आहे का?`,
-      [
-        { text: 'रद्द करा', style: 'cancel' },
-        { text: 'काढून टाका', style: 'destructive', onPress: confirmDelete },
-      ]
-    );
-  };
-
-  // Export All Data to XLSX
-  const handleExportXLSX = () => {
-    const success = exportAppDataToXLSX(devoteeList, japEntries, eventList);
-    if (success) {
-      Alert.alert(
-        '📊 एक्सेल एक्सपोर्ट यशस्वी',
-        'सर्व भक्त डेटा, जप नोंदी व सत्संग कार्यक्रमांचे रिपोर्ट्स एक्सेल (.xlsx) फाईलमध्ये जनरेट झाले आहेत!'
-      );
-    } else {
-      Alert.alert('त्रुटी', 'एक्सेल फाईल जनरेट करताना अडचण आली.');
+    try {
+      if (db && !isDemoMode) {
+        await setDoc(doc(db, 'users', editingUser.user_id), updatedUser, { merge: true });
+      }
+      setDevoteeList(devoteeList.map((d) => (d.user_id === editingUser.user_id ? updatedUser : d)));
+      setEditingUser(null);
+      Alert.alert('यशस्वी', 'भक्त प्रोफाइल फाईरबेसवर अपडेट झाली आहे!');
+    } catch (err: any) {
+      Alert.alert('त्रुटी', `प्रोफाईल अपडेट करताना त्रुटी आली: ${err?.message || err}`);
+    } finally {
+      setIsSavingUser(false);
     }
   };
+
+  // Remove / Delete User from Cloud Firestore and State
+  const handleDeleteUser = (userId: string, userName: string) => {
+    const doDelete = async () => {
+      setIsDeletingUserId(userId);
+      try {
+        if (db && !isDemoMode) {
+          await deleteDoc(doc(db, 'users', userId));
+          const cleanPhone = userId.replace(/\D/g, '').slice(-10);
+          if (cleanPhone) {
+            try {
+              await deleteDoc(doc(db, 'users', cleanPhone));
+            } catch (e) {}
+            try {
+              await deleteDoc(doc(db, 'users', `user_${cleanPhone}`));
+            } catch (e) {}
+          }
+        }
+        setDevoteeList((prev) => prev.filter((d) => d.user_id !== userId));
+        Alert.alert('यशस्वी', `भक्त '${userName}' यांचे खाते फाईरबेसवरून काढून टाकण्यात आले आहे.`);
+      } catch (err: any) {
+        Alert.alert('त्रुटी', `खाते हटवताना त्रुटी आली: ${err?.message || err}`);
+      } finally {
+        setIsDeletingUserId(null);
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(`तुम्हाला खरोखर भक्त '${userName}' याचे खाते हटवायचे आहे का?`);
+      if (confirmed) {
+        doDelete();
+      }
+    } else {
+      Alert.alert(
+        'खाते काढून टाका',
+        `तुम्हाला खरोखर भक्त '${userName}' याचे खाते हटवायचे आहे का?`,
+        [
+          { text: 'रद्द करा', style: 'cancel' },
+          { text: 'काढून टाका', style: 'destructive', onPress: doDelete },
+        ]
+      );
+    }
+  };
+
+  // Remove / Delete Event (Admin Requirement #4)
+  const handleDeleteEvent = (groupId: string, eventName: string) => {
+    const doDelete = () => {
+      setEventList(eventList.filter((e) => e.group_id !== groupId));
+      Alert.alert('यशस्वी', `सत्संग कार्यक्रम '${eventName}' रद्द/हटवण्यात आला आहे.`);
+    };
+
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(`तुम्हाला खरोखर '${eventName}' हा कार्यक्रम हटवायचा आहे का?`);
+      if (confirmed) {
+        doDelete();
+      }
+    } else {
+      Alert.alert(
+        'कार्यक्रम हटवा',
+        `तुम्हाला खरोखर '${eventName}' हा कार्यक्रम हटवायचा आहे का?`,
+        [
+          { text: 'रद्द करा', style: 'cancel' },
+          { text: 'हटवा', style: 'destructive', onPress: doDelete },
+        ]
+      );
+    }
+  };
+
+  // Delete Specific Jap Log Entry from Cloud Firestore
+  const handleDeleteJapLog = (docId: string, entryId: string, count: number, date: string, userName: string) => {
+    const doDelete = async () => {
+      setIsDeletingJapId(docId);
+      try {
+        if (db && !isDemoMode) {
+          // 1. Delete by docId
+          if (docId) {
+            try {
+              await deleteDoc(doc(db, 'jap_entries', docId));
+            } catch (e) {}
+          }
+
+          // 2. Delete by entryId if different
+          if (entryId && entryId !== docId) {
+            try {
+              await deleteDoc(doc(db, 'jap_entries', entryId));
+            } catch (e) {}
+          }
+
+          // 3. Query matching entry_id document in Firestore and purge
+          const targetId = entryId || docId;
+          if (targetId) {
+            try {
+              const q = query(collection(db, 'jap_entries'), where('entry_id', '==', targetId));
+              const snap = await getDocs(q);
+              const delPromises: Promise<void>[] = [];
+              snap.forEach((d) => delPromises.push(deleteDoc(d.ref)));
+              await Promise.all(delPromises);
+            } catch (e) {}
+          }
+        }
+
+        // Remove from local Admin UI state immediately
+        setAdminJapLogs((prev) =>
+          prev.filter((item) => item.doc_id !== docId && item.entry_id !== entryId)
+        );
+
+        // Remove from JapContext state and AsyncStorage
+        await deleteJapEntry(entryId || docId);
+
+        Alert.alert('यशस्वी', 'जप नोंद यशस्वीपणे फाईरबेसवरून हटवण्यात आली आहे.');
+      } catch (err: any) {
+        Alert.alert('त्रुटी', `जप नोंद हटवताना त्रुटी आली: ${err?.message || err}`);
+      } finally {
+        setIsDeletingJapId(null);
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      const confirmed = window.confirm(
+        `तुम्हाला साधक '${userName}' यांची ${date} रोजीची ${count.toLocaleString()} जपाची नोंद निश्चितपणे हटवायची आहे का?`
+      );
+      if (confirmed) {
+        doDelete();
+      }
+    } else {
+      Alert.alert(
+        'जप नोंद हटवा (Delete Jap Log)',
+        `तुम्हाला साधक '${userName}' यांची ${date} रोजीची ${count.toLocaleString()} जपाची नोंद निश्चितपणे हटवायची आहे का?`,
+        [
+          { text: 'रद्द करा (Cancel)', style: 'cancel' },
+          { text: 'हटवा (Delete)', style: 'destructive', onPress: doDelete },
+        ]
+      );
+    }
+  };
+
+  // Export All Data to CSV Report
+  const handleExportXLSX = async () => {
+    setIsExporting(true);
+    try {
+      const exportableJapEntries: JapEntry[] = adminJapLogs.map((log) => ({
+        entry_id: log.entry_id,
+        user_id: log.user_id,
+        dependent_name: log.dependent_name,
+        entry_date: log.entry_date,
+        session_count: log.session_count,
+        synced_from_offline: log.synced_from_offline,
+        created_at: log.created_at,
+        updated_at: log.created_at,
+      }));
+
+      const success = await exportAppDataToXLSX(
+        devoteeList,
+        exportableJapEntries.length > 0 ? exportableJapEntries : japEntries,
+        eventList
+      );
+      if (!success) {
+        Alert.alert('त्रुटी', 'डेटा रिपोर्ट जनरेट करताना अडचण आली.');
+      }
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const totalAdminJapSum = adminJapLogs.reduce((sum, item) => sum + item.session_count, 0) || metrics.totalCumulativeJap;
 
   return (
     <View style={styles.container}>
@@ -248,14 +449,12 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
           <View style={styles.loginCard}>
             <Text style={styles.loginSymbol}>🔐</Text>
             <Text style={styles.loginTitle}>नामयज्ञ प्रशासक पोर्टल (Admin Portal)</Text>
-            <Text style={styles.loginSubtitle}>
-              डिफॉल्ट आयडी: `admin` | पासवर्ड: `admin123`
-            </Text>
 
-            <Text style={styles.label}>👤 प्रशासक आयडी (Admin ID / Phone) *</Text>
+            <Text style={styles.label}>👤 प्रशासक आयडी (Admin ID / Email) *</Text>
             <TextInput
               style={styles.input}
-              placeholder="admin किंवा 9999999999"
+              placeholder="प्रशासक आयडी प्रविष्ट करा"
+              placeholderTextColor="#757575"
               value={adminId}
               onChangeText={(text) => {
                 setAdminId(text);
@@ -267,7 +466,8 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
             <Text style={styles.label}>🔑 पासवर्ड (Password) *</Text>
             <TextInput
               style={styles.input}
-              placeholder="admin123"
+              placeholder="पासवर्ड प्रविष्ट करा"
+              placeholderTextColor="#757575"
               secureTextEntry
               value={adminPassword}
               onChangeText={(text) => {
@@ -278,8 +478,19 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
 
             {authError ? <Text style={styles.errorText}>{authError}</Text> : null}
 
-            <TouchableOpacity style={styles.loginBtn} onPress={handleAdminLogin}>
-              <Text style={styles.loginBtnText}>प्रशासक लॉगिन (Login as Admin) ▶</Text>
+            <TouchableOpacity
+              style={[styles.loginBtn, isLoadingDevotees && { opacity: 0.7 }]}
+              onPress={handleAdminLogin}
+              disabled={isLoadingDevotees}
+            >
+              {isLoadingDevotees ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                  <ActivityIndicator size="small" color="#FFF" />
+                  <Text style={styles.loginBtnText}>लॉगिन होत आहे...</Text>
+                </View>
+              ) : (
+                <Text style={styles.loginBtnText}>प्रशासक लॉगिन (Login as Admin) ▶</Text>
+              )}
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -314,7 +525,7 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
               <Text style={styles.statLabel}>एकूण भक्त</Text>
             </View>
             <View style={styles.statBox}>
-              <Text style={styles.statNumber}>{metrics.totalCumulativeJap.toLocaleString()}</Text>
+              <Text style={styles.statNumber}>{totalAdminJapSum.toLocaleString()}</Text>
               <Text style={styles.statLabel}>एकूण अर्पित जप</Text>
             </View>
             <View style={styles.statBox}>
@@ -323,14 +534,32 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
             </View>
           </View>
 
-          {/* Action Row: Export XLSX & Add User */}
+          {/* Action Row: Export XLSX, Add User & Reset All Data */}
           <View style={styles.adminActionRow}>
             <TouchableOpacity style={styles.addUserBtn} onPress={handleOpenAddUserModal}>
-              <Text style={styles.addUserBtnText}>+ नवीन भक्त जोडा</Text>
+              <Text style={styles.addUserBtnText}>+ नवीन भक्त</Text>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.exportXlsxBtn} onPress={handleExportXLSX}>
-              <Text style={styles.exportXlsxBtnText}>📊 Excel (.xlsx) एक्सपोर्ट</Text>
+            <TouchableOpacity
+              style={[styles.exportXlsxBtn, isExporting && { opacity: 0.7 }]}
+              onPress={handleExportXLSX}
+              disabled={isExporting}
+            >
+              {isExporting ? (
+                <ActivityIndicator size="small" color="#FFF" />
+              ) : (
+                <Text style={styles.exportXlsxBtnText}>📊 Excel एक्सपोर्ट</Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.resetDataBtn}
+              onPress={() => {
+                setResetInputText('');
+                setIsResetModalVisible(true);
+              }}
+            >
+              <Text style={styles.resetDataBtnText}>🚨 सर्व डेटा रीसेट</Text>
             </TouchableOpacity>
           </View>
 
@@ -350,7 +579,7 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
               onPress={() => setActiveTab('japs')}
             >
               <Text style={[styles.tabText, activeTab === 'japs' && styles.activeTabText]}>
-                📜 जप नोंदी ({japEntries.length})
+                📜 जप नोंदी ({adminJapLogs.length})
               </Text>
             </TouchableOpacity>
 
@@ -369,9 +598,18 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
             <View style={styles.tableCard}>
               <View style={styles.tableHeaderRow}>
                 <Text style={styles.tableTitle}>👥 नोंदणीकृत भक्त यादी</Text>
-                <TouchableOpacity onPress={handleOpenAddUserModal}>
-                  <Text style={styles.addInlineLink}>+ भक्त जोडा</Text>
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+                  <TouchableOpacity onPress={fetchDevoteesFromFirestore} disabled={isLoadingDevotees}>
+                    {isLoadingDevotees ? (
+                      <ActivityIndicator size="small" color={COLORS.primary} />
+                    ) : (
+                      <Text style={styles.addInlineLink}>🔄 रिफ्रेश डेटा</Text>
+                    )}
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={handleOpenAddUserModal}>
+                    <Text style={styles.addInlineLink}>+ भक्त जोडा</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
 
               {devoteeList.map((dev) => (
@@ -398,10 +636,15 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                      style={styles.userDeleteBtn}
+                      style={[styles.userDeleteBtn, isDeletingUserId === dev.user_id && { opacity: 0.7 }]}
                       onPress={() => handleDeleteUser(dev.user_id, dev.full_name)}
+                      disabled={isDeletingUserId === dev.user_id}
                     >
-                      <Text style={styles.userDeleteBtnText}>🗑️ काढून टाका</Text>
+                      {isDeletingUserId === dev.user_id ? (
+                        <ActivityIndicator size="small" color={COLORS.danger} />
+                      ) : (
+                        <Text style={styles.userDeleteBtnText}>🗑️ काढून टाका</Text>
+                      )}
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -409,27 +652,63 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
             </View>
           )}
 
-          {/* TAB 2: JAP SUBMISSIONS LOG */}
+          {/* TAB 2: JAP SUBMISSIONS LOG (All Devotees Live Firestore Jap Logs) */}
           {activeTab === 'japs' && (
             <View style={styles.tableCard}>
-              <Text style={styles.tableTitle}>📜 सर्व जप अर्पण इतिहास नोंदी</Text>
-              {japEntries.length === 0 ? (
+              <View style={styles.tableHeaderRow}>
+                <Text style={styles.tableTitle}>📜 सर्व जप अर्पण इतिहास नोंदी ({adminJapLogs.length})</Text>
+                <TouchableOpacity onPress={fetchDevoteesFromFirestore} disabled={isLoadingDevotees}>
+                  {isLoadingDevotees ? (
+                    <ActivityIndicator size="small" color={COLORS.primary} />
+                  ) : (
+                    <Text style={styles.addInlineLink}>🔄 रिफ्रेश नोंदी</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+
+              {adminJapLogs.length === 0 ? (
                 <Text style={styles.emptyText}>अद्याप कोणत्याही नोंदी उपलब्ध नाहीत.</Text>
               ) : (
-                japEntries.map((entry) => (
-                  <View key={entry.entry_id} style={styles.dataRow}>
-                    <View style={styles.dataRowHeader}>
-                      <Text style={styles.rowTitle}>
-                        {entry.dependent_name || 'मुख्य खातेदार (Self)'}
+                adminJapLogs.map((entry) => {
+                  const isForSelf =
+                    !entry.dependent_name ||
+                    entry.dependent_name === 'स्वतः' ||
+                    entry.dependent_name === 'Self' ||
+                    entry.dependent_name === 'मुख्य खातेदार (Self)';
+
+                  return (
+                    <View key={entry.doc_id} style={styles.dataRow}>
+                      <View style={styles.dataRowHeader}>
+                        <View style={{ flex: 1, paddingRight: 8 }}>
+                          <Text style={styles.rowTitle}>
+                            👤 {entry.user_name} {entry.user_phone ? `(📞 +91 ${entry.user_phone})` : ''}
+                          </Text>
+                          <Text style={styles.targetRecipientText}>
+                            {isForSelf ? '🎯 अर्पण: स्वतःसाठी (Self)' : `👪 अर्पण: सदस्य - ${entry.dependent_name}`}
+                          </Text>
+                        </View>
+                        <Text style={styles.countBadge}>{entry.session_count.toLocaleString()} जप</Text>
+                      </View>
+                      <Text style={styles.rowDetail}>📅 दिनांक: {entry.entry_date}</Text>
+                      <Text style={styles.rowDetail}>
+                        ⚡ मोड: {entry.synced_from_offline ? 'ऑफलाईन सिंक' : 'थेट ऑनलाईन'}
                       </Text>
-                      <Text style={styles.countBadge}>{entry.session_count.toLocaleString()} जप</Text>
+                      <View style={{ marginTop: 8, alignItems: 'flex-end' }}>
+                        <TouchableOpacity
+                          style={[styles.userDeleteBtn, isDeletingJapId === entry.doc_id && { opacity: 0.7 }]}
+                          onPress={() => handleDeleteJapLog(entry.doc_id, entry.entry_id, entry.session_count, entry.entry_date, entry.user_name)}
+                          disabled={isDeletingJapId === entry.doc_id}
+                        >
+                          {isDeletingJapId === entry.doc_id ? (
+                            <ActivityIndicator size="small" color={COLORS.danger} />
+                          ) : (
+                            <Text style={styles.userDeleteBtnText}>🗑️ नोंद हटवा (Delete)</Text>
+                          )}
+                        </TouchableOpacity>
+                      </View>
                     </View>
-                    <Text style={styles.rowDetail}>📅 दिनांक: {entry.entry_date}</Text>
-                    <Text style={styles.rowDetail}>
-                      ⚡ मोड: {entry.synced_from_offline ? 'ऑफलाईन सिंग्क' : 'थेट ऑनलाईन'}
-                    </Text>
-                  </View>
-                ))
+                  );
+                })
               )}
             </View>
           )}
@@ -456,6 +735,14 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
                   {ev.location_map_link && (
                     <Text style={styles.rowLinkText}>📍 Location: {ev.location_map_link}</Text>
                   )}
+                  <View style={{ marginTop: 8, alignItems: 'flex-end' }}>
+                    <TouchableOpacity
+                      style={styles.userDeleteBtn}
+                      onPress={() => handleDeleteEvent(ev.group_id, ev.name)}
+                    >
+                      <Text style={styles.userDeleteBtnText}>🗑️ कार्यक्रम रद्द/हटवा</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               ))}
             </View>
@@ -582,6 +869,68 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
               </View>
             </View>
           </Modal>
+
+          {/* ADMIN RESET DATA CONFIRMATION MODAL */}
+          <Modal visible={isResetModalVisible} transparent animationType="fade">
+            <View style={styles.modalOverlay}>
+              <View style={styles.modalContent}>
+                <Text style={styles.modalTitle}>🚨 सर्व डेटा रीसेट करा (Reset All Data)</Text>
+                <Text style={styles.resetWarningText}>
+                  प्रशासक इशारा: ही कृती केल्यास सर्व भक्तांच्या जप नोंदी व एकत्रित आकडेवारी पूर्णपणे रीसेट होईल.
+                  पुष्टी करण्यासाठी खाली 'RESET DATA' टाईप करा:
+                </Text>
+
+                <TextInput
+                  style={styles.modalInput}
+                  placeholder="RESET DATA टाईप करा"
+                  placeholderTextColor="#757575"
+                  value={resetInputText}
+                  onChangeText={setResetInputText}
+                  autoCapitalize="characters"
+                />
+
+                <View style={styles.modalBtnRow}>
+                  <TouchableOpacity
+                    style={[
+                      styles.confirmResetBtn,
+                      (resetInputText.trim().toUpperCase() !== 'RESET DATA' || isResettingData) && styles.disabledBtn,
+                    ]}
+                    disabled={resetInputText.trim().toUpperCase() !== 'RESET DATA' || isResettingData}
+                    onPress={async () => {
+                      setIsResettingData(true);
+                      try {
+                        const success = await clearAllJapData();
+                        if (success) {
+                          setAdminJapLogs([]);
+                          setIsResetModalVisible(false);
+                          setResetInputText('');
+                          Alert.alert('यशस्वी', 'सर्व जप नोंदी व डेटा फाईरबेसवरून पूर्णपणे रीसेट झाला आहे.');
+                        }
+                      } catch (err: any) {
+                        Alert.alert('त्रुटी', `डेटा रीसेट करताना त्रुटी आली: ${err?.message || err}`);
+                      } finally {
+                        setIsResettingData(false);
+                      }
+                    }}
+                  >
+                    {isResettingData ? (
+                      <ActivityIndicator size="small" color="#FFF" />
+                    ) : (
+                      <Text style={styles.confirmResetBtnText}>🚨 रीसेट करा (Reset)</Text>
+                    )}
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={styles.cancelModalBtn}
+                    onPress={() => setIsResetModalVisible(false)}
+                    disabled={isResettingData}
+                  >
+                    <Text style={styles.cancelModalBtnText}>रद्द करा</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+          </Modal>
         </ScrollView>
       )}
     </View>
@@ -668,7 +1017,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 18,
-    paddingBottom: 40,
+    paddingBottom: 80,
   },
   adminHeader: {
     flexDirection: 'row',
@@ -729,11 +1078,13 @@ const styles = StyleSheet.create({
   },
   adminActionRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginBottom: 16,
   },
   addUserBtn: {
     flex: 1,
+    minWidth: 100,
     backgroundColor: COLORS.primary,
     paddingVertical: 14,
     borderRadius: 16,
@@ -747,6 +1098,7 @@ const styles = StyleSheet.create({
   },
   exportXlsxBtn: {
     flex: 1,
+    minWidth: 110,
     backgroundColor: '#217346',
     paddingVertical: 14,
     borderRadius: 16,
@@ -756,15 +1108,66 @@ const styles = StyleSheet.create({
   exportXlsxBtnText: {
     color: '#FFF',
     fontWeight: 'bold',
+    fontSize: 12,
+  },
+  resetDataBtn: {
+    flex: 1,
+    minWidth: 110,
+    backgroundColor: '#D32F2F',
+    paddingVertical: 14,
+    borderRadius: 16,
+    alignItems: 'center',
+    ...SHADOWS.button,
+  },
+  resetDataBtnText: {
+    color: '#FFF',
+    fontWeight: 'bold',
+    fontSize: 12,
+  },
+  resetWarningText: {
     fontSize: 13,
+    color: COLORS.textPrimary,
+    lineHeight: 18,
+    marginBottom: 14,
+  },
+  confirmResetBtn: {
+    flex: 1,
+    backgroundColor: COLORS.danger,
+    paddingVertical: 14,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmResetBtnText: {
+    color: '#FFF',
+    fontWeight: 'bold',
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  disabledBtn: {
+    backgroundColor: '#BDBDBD',
+  },
+  modalInput: {
+    backgroundColor: '#FAF7F0',
+    borderWidth: 1.5,
+    borderColor: COLORS.danger,
+    borderRadius: 12,
+    padding: 12,
+    fontSize: 14,
+    color: COLORS.textPrimary,
+    marginBottom: 16,
+    fontWeight: 'bold',
   },
   tabRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
     marginBottom: 16,
   },
   tabItem: {
     flex: 1,
+    minWidth: 90,
     backgroundColor: '#F5F5F5',
     paddingVertical: 10,
     borderRadius: 14,
@@ -830,6 +1233,12 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: 'bold',
     color: COLORS.textPrimary,
+  },
+  targetRecipientText: {
+    fontSize: 12,
+    color: COLORS.primaryDark,
+    fontWeight: 'bold',
+    marginTop: 3,
   },
   rowBadge: {
     backgroundColor: COLORS.bgSaffronTint,

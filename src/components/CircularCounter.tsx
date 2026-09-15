@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import { COLORS, SHADOWS } from '../constants/theme';
 import { useLanguage } from '../context/LanguageContext';
 import * as Haptics from 'expo-haptics';
@@ -16,71 +16,98 @@ export const CircularCounter: React.FC<CircularCounterProps> = ({
   onDecrement,
 }) => {
   const { t } = useLanguage();
+  const { width } = useWindowDimensions();
 
-  const handlePlus = (amount = 1) => {
+  // Dynamic responsive sizing for all phone resolutions & tablets
+  const outerCircleSize = Math.min(width * 0.55, 220);
+  const innerCircleSize = outerCircleSize - 22;
+  const countFontSize = outerCircleSize * 0.22;
+
+  const handlePlus = (amount = 100) => {
     if (Platform.OS !== 'web') {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
     onIncrement(amount);
   };
 
-  const handleMinus = () => {
+  const handleMinus = (amount = 100) => {
     if (Platform.OS !== 'web') {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
-    onDecrement(1);
+    onDecrement(amount);
   };
+
+  // Business Rule: 1 Maal = 100 Jap
+  const calculatedMalas = (count / 100).toFixed(1);
 
   return (
     <View style={styles.container}>
       {/* Main Counter Ring */}
-      <View style={styles.outerCircle}>
+      <View
+        style={[
+          styles.outerCircle,
+          {
+            width: outerCircleSize,
+            height: outerCircleSize,
+            borderRadius: outerCircleSize / 2,
+          },
+        ]}
+      >
         <TouchableOpacity
-          style={styles.innerCircle}
+          style={[
+            styles.innerCircle,
+            {
+              width: innerCircleSize,
+              height: innerCircleSize,
+              borderRadius: innerCircleSize / 2,
+            },
+          ]}
           activeOpacity={0.85}
-          onPress={() => handlePlus(1)}
+          onPress={() => handlePlus(100)}
         >
-          <Text style={styles.countText}>{count}</Text>
-          <Text style={styles.subText}>{t('sessionCount')}</Text>
-          <Text style={styles.tapPrompt}>{t('tapToCount')}</Text>
+          <Text style={[styles.countText, { fontSize: countFontSize }]}>{count}</Text>
+          <Text style={styles.subText}>
+            ({count >= 100 ? `${calculatedMalas} माळ` : t('sessionCount')})
+          </Text>
+          <Text style={styles.tapPrompt}>+१ माळ (+१००) साठी दाबा</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Flanking Large Increment/Decrement Control Buttons */}
+      {/* Flanking Large Increment/Decrement Control Buttons (+100 / -100) */}
       <View style={styles.controlsRow}>
         <TouchableOpacity
           style={[styles.controlBtn, styles.minusBtn]}
-          onPress={handleMinus}
+          onPress={() => handleMinus(100)}
           activeOpacity={0.7}
         >
-          <Text style={styles.controlBtnText}>- 1</Text>
+          <Text style={styles.controlBtnText}>- १ माळ</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={[styles.controlBtn, styles.plusBtn]}
-          onPress={() => handlePlus(1)}
+          onPress={() => handlePlus(100)}
           activeOpacity={0.7}
         >
-          <Text style={styles.controlBtnText}>+ 1</Text>
+          <Text style={styles.controlBtnText}>+ १ माळ</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Quick Mala Batch Counters (+108, +1008) */}
+      {/* Quick Mala Batch Counters (+100, +1000) */}
       <View style={styles.malaRow}>
         <TouchableOpacity
           style={styles.malaChip}
-          onPress={() => handlePlus(108)}
+          onPress={() => handlePlus(100)}
           activeOpacity={0.7}
         >
-          <Text style={styles.malaChipText}>+108 (१ माळ)</Text>
+          <Text style={styles.malaChipText}>+100 (१ माळ)</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.malaChip}
-          onPress={() => handlePlus(1008)}
+          onPress={() => handlePlus(1000)}
           activeOpacity={0.7}
         >
-          <Text style={styles.malaChipText}>+1008 (१० माळा)</Text>
+          <Text style={styles.malaChipText}>+1000 (१० माळा)</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -91,12 +118,9 @@ const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginVertical: 16,
+    marginVertical: 10,
   },
   outerCircle: {
-    width: 220,
-    height: 220,
-    borderRadius: 110,
     backgroundColor: COLORS.bgGoldTint,
     borderWidth: 6,
     borderColor: COLORS.gold,
@@ -105,16 +129,13 @@ const styles = StyleSheet.create({
     ...SHADOWS.card,
   },
   innerCircle: {
-    width: 196,
-    height: 196,
-    borderRadius: 98,
     backgroundColor: COLORS.primary,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 16,
+    padding: 12,
   },
   countText: {
-    fontSize: 52,
+    fontSize: 48,
     fontWeight: 'bold',
     color: COLORS.textWhite,
     textAlign: 'center',
@@ -137,13 +158,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     width: '80%',
-    marginTop: 24,
+    marginTop: 14,
   },
   controlBtn: {
-    paddingVertical: 14,
-    paddingHorizontal: 28,
+    paddingVertical: 12,
+    paddingHorizontal: 24,
     borderRadius: 30,
-    minWidth: 110,
+    minWidth: 105,
     alignItems: 'center',
     justifyContent: 'center',
     ...SHADOWS.button,
@@ -156,12 +177,12 @@ const styles = StyleSheet.create({
   },
   controlBtnText: {
     color: COLORS.textWhite,
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: 'bold',
   },
   malaRow: {
     flexDirection: 'row',
-    marginTop: 16,
+    marginTop: 10,
     gap: 12,
   },
   malaChip: {

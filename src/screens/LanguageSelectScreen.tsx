@@ -1,17 +1,29 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { COLORS, SHADOWS } from '../constants/theme';
 import { useLanguage } from '../context/LanguageContext';
 import { SupportedLanguage } from '../types';
 
+export const STORAGE_KEY_LANG_SELECTED = '@naamyadnya_has_selected_language';
+
 export const LanguageSelectScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { language, setLanguage, t } = useLanguage();
+  const [isLoading, setIsLoading] = useState(false);
 
   const handleSelectLanguage = (lang: SupportedLanguage) => {
     setLanguage(lang);
   };
 
-  const handleContinue = () => {
+  const handleContinue = async () => {
+    setIsLoading(true);
+    try {
+      await AsyncStorage.setItem(STORAGE_KEY_LANG_SELECTED, 'true');
+    } catch (e) {
+      console.warn('Failed to save language selection status', e);
+    } finally {
+      setIsLoading(false);
+    }
     navigation.navigate('AuthProfile');
   };
 
@@ -80,8 +92,20 @@ export const LanguageSelectScreen: React.FC<{ navigation: any }> = ({ navigation
       </ScrollView>
 
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.continueBtn} onPress={handleContinue} activeOpacity={0.85}>
-          <Text style={styles.continueBtnText}>{t('continue')} ▶</Text>
+        <TouchableOpacity
+          style={[styles.continueBtn, isLoading && { opacity: 0.7 }]}
+          onPress={handleContinue}
+          disabled={isLoading}
+          activeOpacity={0.85}
+        >
+          {isLoading ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <ActivityIndicator size="small" color={COLORS.textWhite} />
+              <Text style={styles.continueBtnText}>लोड होत आहे...</Text>
+            </View>
+          ) : (
+            <Text style={styles.continueBtnText}>{t('continue')} ▶</Text>
+          )}
         </TouchableOpacity>
       </View>
     </View>

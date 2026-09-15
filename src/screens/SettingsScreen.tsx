@@ -7,17 +7,22 @@ import {
   ScrollView,
   Alert,
   Platform,
+  Modal,
+  TextInput,
 } from 'react-native';
 import { COLORS, SHADOWS } from '../constants/theme';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { SupportedLanguage } from '../types';
-import { isDemoMode } from '../config/firebase';
+import { PrivacyPolicyModal } from '../components/PrivacyPolicyModal';
 
 export const SettingsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { language, setLanguage, t } = useLanguage();
-  const { user, updateUserSankalp, logout } = useAuth();
+  const { user, updateUserSankalp, deleteUserAccount, logout } = useAuth();
   const [selectedTarget, setSelectedTarget] = useState<number>(user?.sankalp_target_daily || 1008);
+  const [isPrivacyModalVisible, setIsPrivacyModalVisible] = useState(false);
+  const [isDeleteModalVisible, setIsDeleteModalVisible] = useState(false);
+  const [deleteInputText, setDeleteInputText] = useState('');
 
   const handleLanguageChange = (lang: SupportedLanguage) => {
     setLanguage(lang);
@@ -158,7 +163,7 @@ export const SettingsScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
       <View style={styles.card}>
         <Text style={styles.cardTitle}>🎯 {t('updateSankalp')}</Text>
         <View style={styles.sankalpRow}>
-          {[108, 1008, 2100, 5000].map((num) => (
+          {[100, 1000, 2500, 5000].map((num) => (
             <TouchableOpacity
               key={num}
               style={[
@@ -180,31 +185,85 @@ export const SettingsScreen: React.FC<{ navigation: any }> = ({ navigation }) =>
         </View>
       </View>
 
-      {/* Firebase / Server Status */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>🔥 {t('firebaseStatus')}</Text>
-        <View style={styles.statusBox}>
-          <View
-            style={[
-              styles.statusIndicator,
-              isDemoMode ? styles.demoIndicator : styles.onlineIndicator,
-            ]}
-          />
-          <Text style={styles.statusLabel}>
-            {isDemoMode ? t('demoMode') : t('connected')}
-          </Text>
-        </View>
-        <Text style={styles.statusDesc}>
-          {isDemoMode
-            ? 'ॲप सध्या स्थानिक स्टोरेज मोडमध्ये सुरू आहे. `src/config/firebase.ts` मध्ये फायरबेस की जोडल्यास थेट क्लाउड फायरस्टोअर जोडले जाईल.'
-            : 'फायरबेस क्लाउड फायरस्टोअर व ऑथेंटिकेशन यशस्वीपणे जोडले गेले आहे.'}
-        </Text>
-      </View>
-
-      {/* Logout Button */}
+      {/* Action Buttons: Logout & Delete Account */}
       <TouchableOpacity style={styles.logoutBtn} onPress={handleLogout}>
         <Text style={styles.logoutBtnText}>🚪 {t('logout')}</Text>
       </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.deleteBtn}
+        onPress={() => {
+          setDeleteInputText('');
+          setIsDeleteModalVisible(true);
+        }}
+      >
+        <Text style={styles.deleteBtnText}>🗑️ {t('deleteAccount')}</Text>
+      </TouchableOpacity>
+
+      {/* Small Privacy Policy Button at Bottom */}
+      <TouchableOpacity
+        style={styles.privacyBtnFooter}
+        onPress={() => setIsPrivacyModalVisible(true)}
+      >
+        <Text style={styles.privacyBtnFooterText}>🔒 {t('privacyPolicy')}</Text>
+      </TouchableOpacity>
+
+      {/* Privacy Policy Modal */}
+      <PrivacyPolicyModal
+        visible={isPrivacyModalVisible}
+        onClose={() => setIsPrivacyModalVisible(false)}
+      />
+
+      {/* Delete User Account Confirmation Modal */}
+      <Modal visible={isDeleteModalVisible} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>🚨 {t('deleteAccountConfirm')}</Text>
+            <Text style={styles.modalWarningText}>{t('deleteAccountWarning')}</Text>
+
+            <TextInput
+              style={styles.modalInput}
+              placeholder={t('typeDeletePermanently')}
+              placeholderTextColor="#757575"
+              value={deleteInputText}
+              onChangeText={setDeleteInputText}
+              autoCapitalize="characters"
+            />
+
+            <View style={styles.modalBtnRow}>
+              <TouchableOpacity
+                style={[
+                  styles.confirmDeleteBtn,
+                  deleteInputText.trim() !== 'DELETE PERMANENTLY' && styles.disabledBtn,
+                ]}
+                disabled={deleteInputText.trim() !== 'DELETE PERMANENTLY'}
+                onPress={async () => {
+                  const success = await deleteUserAccount();
+                  if (success) {
+                    setIsDeleteModalVisible(false);
+                    Alert.alert('खाते हटवले', 'तुमचे खाते यशस्वीपणे हटवले गेले आहे.');
+                    const parentNav = navigation.getParent();
+                    if (parentNav) {
+                      parentNav.replace('SplashOnboarding');
+                    } else {
+                      navigation.navigate('SplashOnboarding');
+                    }
+                  }
+                }}
+              >
+                <Text style={styles.confirmDeleteBtnText}>🗑️ खाते हटवा (Delete)</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.modalCancelBtn}
+                onPress={() => setIsDeleteModalVisible(false)}
+              >
+                <Text style={styles.modalCancelBtnText}>{t('cancel')}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 };
@@ -216,6 +275,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 18,
+    paddingBottom: 70,
   },
   screenTitle: {
     fontSize: 20,
@@ -397,18 +457,122 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   logoutBtn: {
-    backgroundColor: '#FFEBEE',
+    backgroundColor: '#FFF3E0',
     paddingVertical: 14,
     borderRadius: 20,
     alignItems: 'center',
     marginTop: 10,
-    marginBottom: 30,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: COLORS.gold,
+  },
+  logoutBtnText: {
+    color: COLORS.primaryDark,
+    fontWeight: 'bold',
+    fontSize: 15,
+  },
+  deleteBtn: {
+    backgroundColor: '#FFEBEE',
+    paddingVertical: 14,
+    borderRadius: 20,
+    alignItems: 'center',
+    marginBottom: 20,
     borderWidth: 1,
     borderColor: '#FFCDD2',
   },
-  logoutBtnText: {
+  deleteBtnText: {
     color: COLORS.danger,
     fontWeight: 'bold',
     fontSize: 15,
+  },
+  privacyBtnFooter: {
+    alignItems: 'center',
+    paddingVertical: 10,
+    marginBottom: 30,
+  },
+  privacyBtnFooterText: {
+    fontSize: 13,
+    fontWeight: 'bold',
+    color: COLORS.primaryDark,
+    textDecorationLine: 'underline',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalContent: {
+    width: '92%',
+    backgroundColor: COLORS.bgCard,
+    borderRadius: 22,
+    padding: 20,
+    borderWidth: 1.5,
+    borderColor: COLORS.danger,
+    ...SHADOWS.card,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: COLORS.danger,
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  modalWarningText: {
+    fontSize: 13,
+    color: COLORS.textPrimary,
+    lineHeight: 18,
+    marginBottom: 14,
+  },
+  modalInput: {
+    backgroundColor: '#FAF7F0',
+    borderWidth: 1.5,
+    borderColor: COLORS.danger,
+    borderRadius: 12,
+    padding: 12,
+    fontSize: 14,
+    color: COLORS.textPrimary,
+    marginBottom: 16,
+    fontWeight: 'bold',
+  },
+  modalBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  confirmDeleteBtn: {
+    flex: 1,
+    backgroundColor: COLORS.danger,
+    paddingVertical: 14,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  disabledBtn: {
+    backgroundColor: '#BDBDBD',
+  },
+  confirmDeleteBtnText: {
+    color: '#FFF',
+    fontWeight: 'bold',
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  modalCancelBtn: {
+    flex: 1,
+    backgroundColor: '#F5F5F5',
+    paddingVertical: 14,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#E0E0E0',
+  },
+  modalCancelBtnText: {
+    color: COLORS.textSecondary,
+    fontWeight: '600',
+    fontSize: 13,
+    textAlign: 'center',
   },
 });
