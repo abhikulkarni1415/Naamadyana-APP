@@ -18,6 +18,7 @@ import { useAuth } from '../context/AuthContext';
 import { useJap } from '../context/JapContext';
 import { DevoteeUser, JapEntry, SatsangGroup } from '../types';
 import { exportAppDataToXLSX } from '../utils/xlsxExporter';
+import { createFirestoreDataBackup } from '../utils/firestoreBackup';
 
 interface AdminJapLog {
   doc_id: string;
@@ -81,6 +82,7 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
 
   // Exporting state
   const [isExporting, setIsExporting] = useState<boolean>(false);
+  const [isBackingUpJSON, setIsBackingUpJSON] = useState<boolean>(false);
 
   // Fetch all user profiles and Jap entries live from Firestore for Admin Dashboard
   const fetchDevoteesFromFirestore = async () => {
@@ -439,6 +441,19 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
     }
   };
 
+  // Backup Full Firestore Data as JSON Snapshot
+  const handleBackupJSON = async () => {
+    setIsBackingUpJSON(true);
+    try {
+      const success = await createFirestoreDataBackup();
+      if (success) {
+        Alert.alert('यशस्वी', 'फाईरबेस पूर्ण डेटाबेस बॅकअप (JSON) फाईल यशस्वीपणे जनरेट झाली!');
+      }
+    } finally {
+      setIsBackingUpJSON(false);
+    }
+  };
+
   const totalAdminJapSum = adminJapLogs.reduce((sum, item) => sum + item.session_count, 0) || metrics.totalCumulativeJap;
 
   return (
@@ -534,7 +549,7 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
             </View>
           </View>
 
-          {/* Action Row: Export XLSX, Add User & Reset All Data */}
+          {/* Action Row: Export XLSX, Backup JSON, Add User & Reset All Data */}
           <View style={styles.adminActionRow}>
             <TouchableOpacity style={styles.addUserBtn} onPress={handleOpenAddUserModal}>
               <Text style={styles.addUserBtnText}>+ नवीन भक्त</Text>
@@ -549,6 +564,18 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
                 <ActivityIndicator size="small" color="#FFF" />
               ) : (
                 <Text style={styles.exportXlsxBtnText}>📊 Excel एक्सपोर्ट</Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.exportXlsxBtn, { backgroundColor: '#1565C0' }, isBackingUpJSON && { opacity: 0.7 }]}
+              onPress={handleBackupJSON}
+              disabled={isBackingUpJSON}
+            >
+              {isBackingUpJSON ? (
+                <ActivityIndicator size="small" color="#FFF" />
+              ) : (
+                <Text style={styles.exportXlsxBtnText}>💾 JSON बॅकअप</Text>
               )}
             </TouchableOpacity>
 

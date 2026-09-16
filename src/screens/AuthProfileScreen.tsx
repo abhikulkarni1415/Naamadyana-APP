@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { MSG91_CONFIG } from '../config/msg91';
+import { TESTING_CONFIG } from '../config/testingConfig';
 import { COLORS, SHADOWS } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -344,6 +345,7 @@ export const AuthProfileScreen: React.FC<{ navigation: any }> = ({ navigation })
               }}
             />
             {errors.otp ? <Text style={styles.errorText}>{errors.otp}</Text> : null}
+
 
             <TouchableOpacity
               style={[styles.primaryBtn, isSubmitting && { opacity: 0.6 }]}

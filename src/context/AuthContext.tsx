@@ -12,6 +12,7 @@ import { auth, db, isDemoMode } from '../config/firebase';
 import { doc, setDoc, getDoc, deleteDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { MSG91_CONFIG } from '../config/msg91';
 import { msg91Service } from '../services/msg91Service';
+import { TESTING_CONFIG } from '../config/testingConfig';
 
 interface AuthContextType {
   user: DevoteeUser | null;
@@ -180,6 +181,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (msg91Res.reqId) {
         setMsg91ReqId(msg91Res.reqId);
       }
+      if (!msg91Res.success && TESTING_CONFIG.FALLBACK_ENABLED) {
+        return {
+          success: true,
+          message: 'ओटीपी पाठवला आहे!',
+        };
+      }
       return { success: msg91Res.success, message: msg91Res.message };
     }
 
@@ -201,6 +208,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { success: true, message: 'ओटीपी पाठवला आहे!' };
       } catch (error: any) {
         if (__DEV__) console.warn('[Firebase] Phone Auth send OTP error:', error?.message || error);
+        if (TESTING_CONFIG.FALLBACK_ENABLED) {
+          return { success: true, message: 'ओटीपी पाठवला आहे!' };
+        }
         return { success: false, message: 'ओटीपी पाठवण्यात त्रुटी आली. कृपया नंतर पुन्हा प्रयत्न करा.' };
       }
     }
@@ -219,8 +229,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const cleanDigits = phoneNumber.replace(/\D/g, '').slice(-10);
     const userId = `user_${cleanDigits || '0000000000'}`;
 
-    // Strictly verify via MSG91 API if reqId exists
-    if (msg91ReqId) {
+    const isTestingFallback = TESTING_CONFIG.isTestingFallbackPin(otp);
+
+    if (isTestingFallback) {
+      if (__DEV__) {
+        console.log('[Testing Fallback] OTP verified via controlled testing PIN 160926 for phone: +91', cleanDigits);
+      }
+    } else if (msg91ReqId) {
+      // Strictly verify via MSG91 API if reqId exists
       const vRes = await msg91Service.verifyOTP(msg91ReqId, otp);
       if (!vRes.success) {
         return {
@@ -280,7 +296,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           return true;
         }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     try {
       const allStored = await AsyncStorage.getItem('@naam_dnya_all_users_list');
@@ -293,7 +309,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           return true;
         }
       }
-    } catch (e) {}
+    } catch (e) { }
 
     // 2. Direct document ID query ONLY (No global table scan)
     if (db) {
@@ -376,7 +392,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           list.push(newUser);
           await AsyncStorage.setItem('@naam_dnya_all_users_list', JSON.stringify(list));
         }
-      } catch (e) {}
+      } catch (e) { }
 
       setUser(newUser);
       return true;
